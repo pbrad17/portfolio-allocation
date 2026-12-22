@@ -92,7 +92,15 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   mounted (hidden) for PDF capture, so a throw in it blanks the whole app.
 - `src/utils/importTable.js` — shared import core (header located under
   custodian preambles, column synonyms, Schwab/Fidelity quirks, TICKER_DB
-  backfill). `csv.js` (no exceljs in its graph — keep it that way; its
+  backfill). Schwab Advisor Center's `Symbol/CUSIP` header is accepted. Rows
+  are tied out to the custodian's own market value (never stored): bonds
+  quoted per $100 of face are saved as face/100 units, the `Cash & Cash
+  Investments` row becomes `$$$$`, and any money that was skipped or
+  disagrees comes back in `warnings`, which SessionControls shows BEFORE the
+  import lands. This app's own exports are exempt (their Market Value is
+  computed). `importAccounts` runs `classifyImported` (sessionLookup.js) so a
+  fresh export keeps corrected names/styles, then looks up unknown tickers.
+  `csv.js` (no exceljs in its graph — keep it that way; its
   chunk is 1.7kB vs excel's 940kB) and `excel.js` build on it. Both are
   dynamic imports from `SessionControls.jsx` (Export ▾ / Import ▾ dropdowns,
   Add-vs-Replace modal). `SessionControls` also owns the app-wide file-drop
@@ -100,6 +108,12 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   'Files' (so row/tab reorder DnD is untouched), an enter/leave depth counter,
   a `pointer-events-none` overlay, and one merged Add-vs-Replace decision for a
   multi-file drop.
+- `src/utils/tradeList.js` + `components/TradesPanel.jsx` — Trades tab: every
+  proposed change as an order, sells first, with cash after trades, oversell
+  and cash-shortfall warnings, and a CSV download. `$$$$` is cash, never an
+  order; CUSIPs get no share count. App-only, not in the PDF.
+- `src/utils/unsavedChanges.js` + `useUnsavedChanges.js` — counts edits since
+  the last session export/load; live-quote prices do not count. Memory only.
 - `src/components/PdfPanel.jsx` — @react-pdf/renderer. Hard-won layout
   rules: rows are `wrap={false}`; left cells get `cellGutter` padding;
   securities font auto-sizes by column count (`holdingsFontSize`); the
@@ -162,8 +176,9 @@ client name and balances stay in React state only. localStorage holds nothing
 client-identifying: tickers/names/styles/prices plus UI preferences. Keep it
 that way. The advisor also rejected File System Access API autosave (DLP /
 browser-policy risk on a mapped firm drive), so the agreed persistence design
-is: beforeunload guard + Ctrl+S quick-export + unsaved-count indicator +
-opt-in sessionStorage crash recovery. Not built yet.
+is: beforeunload guard + Ctrl+S quick-export + unsaved-count indicator (all
+built) + opt-in sessionStorage crash recovery (NOT built: browsers can write
+sessionStorage to the local profile on disk, so confirm with the advisor).
 
 ## Working practices
 
@@ -194,7 +209,5 @@ opt-in sessionStorage crash recovery. Not built yet.
   Custom Security (advisor to fix in-session).
 - Parked: individual-bond auto-populate by CUSIP (no free feed; would need
   custodian data or a paid service).
-- Biggest product gap: session persistence (autosave / recent-clients /
-  unsaved-changes guard) — advisor has already lost in-progress work once.
 - No test harness in-repo: the throwaway verification scripts should become
   a vitest + Playwright suite.

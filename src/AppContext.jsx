@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { TICKER_DB } from './data/tickerDb';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './utils/nameSimilarity';
-import { findSessionHolding } from './utils/sessionLookup';
+import { findSessionHolding, classifyImported } from './utils/sessionLookup';
 import { inferTaxStatus, getTaxStatus, withInferredTaxStatus, TAX_STATUSES } from './data/accountTax';
 
 const AppContext = createContext();
@@ -104,6 +104,8 @@ export function AppProvider({ children }) {
   // Tier-1 name alerts from price refresh: { TICKER: liveName }. Not persisted.
   const [nameAlerts, setNameAlerts] = useState({});
   const hasFetchedPrices = useRef(false);
+  // Bumped on every session load, so unsaved-change tracking starts over
+  const [sessionEpoch, setSessionEpoch] = useState(0);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -500,7 +502,14 @@ export function AppProvider({ children }) {
   // Securities tab first; mode 'add' appends, silently dropping untouched
   // empty placeholder accounts ("Account N" with no tickers) so a fresh
   // session doesn't keep an empty shell next to real imports.
-  const importAccounts = useCallback((imported, mode) => {
+  // Both modes keep the advisor's name/style corrections from the session.
+  const importAccounts = useCallback((files, mode) => {
+    const known = {
+      accounts: accountsRef.current,
+      customSecurities: customRef.current,
+      resolvedSecurities: resolvedRef.current,
+    };
+    const imported = files.map(a => ({ ...a, holdings: a.holdings.map(h => classifyImported(h, known)) }));
     setAccounts(prev => {
       const keep = mode === 'add'
         ? prev.filter(a => a.holdings.some(h => h.ticker) || !/^Account \d+$/.test(a.name))
@@ -521,9 +530,26 @@ export function AppProvider({ children }) {
       }));
       return [...keep, ...added];
     });
-  }, []);
+
+    // Tickers nothing here recognizes would count as Other Equity, so look
+    // them up exactly as if they had been typed in.
+    const unknown = new Set(imported.flatMap(a => a.holdings)
+      .filter(h => h.ticker && !h.style && isFetchableSymbol(h.ticker)).map(h => h.ticker));
+    for (const ticker of unknown) {
+      resolveTicker(ticker).then(result => {
+        if (!result?.style || result.confidence === 'manual') return;
+        setAccounts(prev => prev.map(a => ({
+          ...a,
+          holdings: a.holdings.map(h => (h.ticker === ticker && !h.style
+            ? { ...h, style: result.style, securityName: h.securityName || result.name }
+            : h)),
+        })));
+      });
+    }
+  }, [resolveTicker]);
 
   const loadSession = useCallback((data) => {
+    setSessionEpoch(n => n + 1);
     if (data.assumptions) setAssumptions(prev => ({ ...prev, ...data.assumptions }));
     if (data.customSecurities) setCustomSecurities(data.customSecurities);
     if (data.resolvedSecurities) {
@@ -710,7 +736,7 @@ export function AppProvider({ children }) {
     setAccountTaxStatus,
     updateHolding, addHolding, removeHolding, moveHolding, reorderHolding, toggleSweep,
     toggleManaged, sortHoldings,
-    loadSession, importAccounts,
+    loadSession, importAccounts, sessionEpoch,
     priceDate, priceLoading, refreshPrices,
     quoteStatus, fetchLiveQuote,
   };

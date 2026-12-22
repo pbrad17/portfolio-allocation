@@ -126,3 +126,24 @@ export function exportAccountsToCsv({ assumptions, accounts }) {
   }
   return files;
 }
+
+export function exportTradesToCsv(tradeList) {
+  const lines = ['Account,Action,Ticker,Security Name,Amount,Shares,Price,Est. Taxable Gain,Term'];
+  for (const account of tradeList.accounts) {
+    for (const t of account.trades) {
+      const term = t.gain?.term;
+      lines.push([
+        csvField(account.name),
+        t.side === 'sell' ? 'Sell' : 'Buy',
+        csvField(t.ticker),
+        csvField(t.name),
+        num(t.amount),
+        num(t.shares),
+        num(t.price),
+        num(t.gain?.amount),
+        term === true ? 'Long' : term === false ? 'Short' : '',
+      ].join(','));
+    }
+  }
+  return lines.join('\r\n') + '\r\n';
+}

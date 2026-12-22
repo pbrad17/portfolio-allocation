@@ -1,0 +1,47 @@
+import { describe, it, expect } from 'vitest';
+import { classifyImported } from '../../src/utils/sessionLookup';
+import { TICKER_DB } from '../../src/data/tickerDb';
+
+const row = (over = {}) => ({ ticker: 'VTI', securityName: 'VANGUARD TOTAL STK', style: TICKER_DB.VTI.style, quantity: 10, price: 300, costBasis: 2000, ...over });
+const session = holding => [{ holdings: [{ id: 1, ...holding }] }];
+const ctx = (over = {}) => ({ accounts: [], customSecurities: {}, resolvedSecurities: {}, ...over });
+
+describe('classifyImported', () => {
+  it('carries a style the advisor corrected in the open session', () => {
+    const result = classifyImported(row(), ctx({ accounts: session({ ticker: 'VTI', securityName: 'Total Market', style: 'Domestic Mid Blend', quantity: 1, price: 5 }) }));
+    expect(result).toMatchObject({ style: 'Domestic Mid Blend', securityName: 'Total Market' });
+  });
+
+  it('never copies quantity, price or basis from the other row', () => {
+    const result = classifyImported(row(), ctx({ accounts: session({ ticker: 'VTI', securityName: 'X', style: 'Cash', quantity: 1, price: 5, costBasis: 9 }) }));
+    expect(result).toMatchObject({ quantity: 10, price: 300, costBasis: 2000 });
+  });
+
+  it('puts a custom security first', () => {
+    const result = classifyImported(row(), ctx({
+      customSecurities: { VTI: { name: 'My Blend', allocations: {} } },
+      accounts: session({ ticker: 'VTI', securityName: 'X', style: 'Cash' }),
+    }));
+    expect(result).toMatchObject({ style: 'Custom: VTI', securityName: 'My Blend' });
+  });
+
+  it('applies an accepted database override', () => {
+    const result = classifyImported(row(), ctx({ resolvedSecurities: { VTI: { override: true, name: 'O', style: 'Real Estate' } } }));
+    expect(result.style).toBe('Real Estate');
+  });
+
+  it('uses an earlier lookup for a ticker the database lacks', () => {
+    const result = classifyImported(row({ ticker: 'ZZZZQ', style: '' }), ctx({ resolvedSecurities: { ZZZZQ: { name: 'Z', style: 'Real Estate' } } }));
+    expect(result.style).toBe('Real Estate');
+  });
+
+  it('keeps a style the file itself supplied', () => {
+    const file = row({ style: 'Real Estate' });
+    expect(classifyImported(file, ctx({ accounts: session({ ticker: 'VTI', securityName: 'X', style: 'Cash' }) }))).toEqual(file);
+  });
+
+  it('leaves an unknown ticker alone', () => {
+    const file = row({ ticker: 'ZZZZQ', style: '' });
+    expect(classifyImported(file, ctx())).toEqual(file);
+  });
+});

@@ -6,6 +6,7 @@ import PositionsPanel from './components/PositionsPanel';
 import SummaryPanel from './components/SummaryPanel';
 import CapitalizationPanel from './components/CapitalizationPanel';
 import AnalysisPanel from './components/AnalysisPanel';
+import TradesPanel from './components/TradesPanel';
 import PdfPanel from './components/PdfPanel';
 import DatabasePanel from './components/DatabasePanel';
 import ExpensesPanel from './components/ExpensesPanel';
@@ -19,6 +20,7 @@ const TABS = [
   { id: 'summary', label: 'Summary' },
   { id: 'capitalization', label: 'Capitalization' },
   { id: 'analysis', label: 'Analysis' },
+  { id: 'trades', label: 'Trades' },
   { id: 'expenses', label: 'Expenses' },
   { id: 'pdf', label: 'PDF Report' },
   { id: 'database', label: 'Database' },
@@ -140,6 +142,7 @@ function AppContent() {
         {activeTab === 'summary' && <SummaryPanel />}
         {activeTab === 'capitalization' && <CapitalizationPanel />}
         {activeTab === 'analysis' && <AnalysisPanel />}
+        {activeTab === 'trades' && <TradesPanel />}
         {activeTab === 'expenses' && <ExpensesPanel />}
         {activeTab === 'pdf' && <PdfPanel />}
         {activeTab === 'database' && <DatabasePanel />}

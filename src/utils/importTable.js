@@ -9,8 +9,11 @@
 //   - parse messy values ($1,234.56, (123.45) negatives, "--", "n/a")
 //   - group rows into accounts by Account Name/Number column when present
 //   - skip totals/disclaimer/pending rows; backfill name+style from TICKER_DB
+//   - tie every row out to the custodian's own market value, and report
+//     anything that does not agree (see `warnings`)
 
 import { TICKER_DB } from '../data/tickerDb';
+import { formatCurrency } from './formatting';
 
 // Header synonyms, matched case-insensitively after trimming.
 // NOTE: 'average cost basis' is deliberately ABSENT — it is per-share
@@ -21,6 +24,8 @@ export const HEADER_SYNONYMS = {
   style:          ['investment style', 'style'],
   quantity:       ['quantity', 'shares', 'qty', 'units', 'share quantity', 'quantity of shares', 'qty (quantity)'],
   price:          ['price', 'last price', 'market price', 'share price', 'current price', 'price per share'],
+  // The custodian's own figure: used to tie rows out, never stored
+  marketValue:    ['market value', 'mkt val', 'mkt value', 'mkt val (market value)', 'current value'],
   costBasis:      ['cost basis', 'basis', 'total cost', 'cost', 'cost basis total', 'total cost basis', 'adjusted cost basis'],
   acquiredDate:   ['acquired date', 'acquisition date', 'purchase date', 'date acquired', 'acquired', 'open date', 'purchased'],
   proposedChange: ['proposed change', 'change', 'proposed'],
@@ -29,10 +34,36 @@ export const HEADER_SYNONYMS = {
 };
 
 // Row labels that are not holdings (totals, custodian noise)
-const SKIP_TICKER_VALUES = new Set([
-  'total', 'totals', 'grand total', 'account total',
-  'cash & cash investments', 'pending activity', 'symbol',
-]);
+const TOTAL_LABELS = new Set(['total', 'totals', 'grand total', 'account total', 'positions total']);
+const SKIP_TICKER_VALUES = new Set([...TOTAL_LABELS, 'pending activity', 'symbol']);
+
+// Schwab reports the cash balance as a label with only a market value
+const CASH_ROW_RE = /^cash (&|and) cash investments?$/i;
+
+// Schwab Advisor Center heads the ticker column "Symbol/CUSIP" (bonds carry a
+// CUSIP there). Reduce any symbol-and-CUSIP header to its symbol half.
+function headerText(cell) {
+  return cellToText(cell).trim().toLowerCase().replace(/\s+/g, ' ')
+    .replace(/^cusip ?(\/|or|&) ?(?=symbol|ticker)/, '')
+    .replace(/^(symbol|ticker) ?(\/|or|&|\() ?cusip ?#?\)?$/, '$1');
+}
+
+// Do two dollar amounts agree, allowing for prices rounded to the cent?
+function agrees(a, b, tolerance = 0.005) {
+  return Math.abs(a - b) <= Math.max(1, Math.abs(b) * tolerance);
+}
+
+// Turn the custodian's quantity / price / value into the quantity and price
+// this app stores, where value is always quantity x price.
+function normalizeAmounts(quantity, price, value, isCash) {
+  if (!value || agrees(quantity * price, value)) return { quantity, price };
+  // Bonds are quoted per $100 of face, so 50,000 face at 101.50 is stored as
+  // 500 units. The 5% leaves room for accrued interest in the custodian value.
+  if (agrees((quantity * price) / 100, value, 0.05)) return { quantity: quantity / 100, price };
+  // Cash and money market rows often carry nothing but a value
+  if (isCash && !quantity) return { quantity: value, price: 1 };
+  return { quantity, price };
+}
 
 // 'last price change' must not beat 'last price' — synonyms are exact-match
 // per cell, so order within a row decides ties; prefer the FIRST match per
@@ -87,7 +118,7 @@ export function findHeaderRow(rows) {
   for (let r = 0; r < maxScan; r++) {
     const colMap = {};
     (rows[r] || []).forEach((cell, idx) => {
-      const text = cellToText(cell).trim().toLowerCase();
+      const text = headerText(cell);
       if (!text) return;
       for (const [field, synonyms] of Object.entries(HEADER_SYNONYMS)) {
         if (colMap[field] == null && synonyms.includes(text)) {
@@ -96,6 +127,9 @@ export function findHeaderRow(rows) {
       }
     });
     if (colMap.ticker != null) {
+      // This app's own exports carry a computed Market Value that goes stale
+      // when a quantity is edited in the file, so it cannot check anything.
+      if ((rows[r] || []).some(cell => headerText(cell) === 'post value')) delete colMap.marketValue;
       return { headerRowIndex: r, colMap };
     }
   }
@@ -103,8 +137,10 @@ export function findHeaderRow(rows) {
 }
 
 // Parse a plain-rows table into accounts of holdings.
-// Returns { accounts: [{ name, managed, holdings }], rowCount } — accounts
-// have NO ids; AppContext.importAccounts assigns them on insert.
+// Returns { accounts: [{ name, managed, holdings }], rowCount, warnings } —
+// accounts have NO ids; AppContext.importAccounts assigns them on insert.
+// `warnings` are sentences for the advisor: money in the file that did not
+// make it into the import, or made it in at a different amount.
 export function tableToAccounts(rows, defaultAccountName) {
   const header = findHeaderRow(rows);
   if (!header) return null;
@@ -123,19 +159,34 @@ export function tableToAccounts(rows, defaultAccountName) {
   if (accountFromPreamble) defaultAccountName = accountFromPreamble;
 
   const groups = new Map(); // account name -> holdings[]
+  const warnings = [];
+  let importedValue = 0;
+  let reportedTotal = null;
 
   for (let r = headerRowIndex + 1; r < rows.length; r++) {
     const row = rows[r] || [];
     const get = (field) => (colMap[field] != null ? row[colMap[field]] : null);
 
     // Fidelity money markets export as "SPAXX**" — strip marker asterisks
-    const rawTicker = cellToText(get('ticker')).trim().toUpperCase().replace(/\*+$/, '');
-    const name = cellToText(get('securityName')).trim();
+    let rawTicker = cellToText(get('ticker')).trim().toUpperCase().replace(/\*+$/, '');
+    let name = cellToText(get('securityName')).trim();
     if (!rawTicker && !name) continue;
-    if (SKIP_TICKER_VALUES.has(rawTicker.toLowerCase())) continue;
+    const marketValue = parseNumberCell(get('marketValue'));
+    if (CASH_ROW_RE.test(rawTicker || name)) {
+      rawTicker = '$$$$';
+      name = 'Cash';
+    }
+    if (SKIP_TICKER_VALUES.has(rawTicker.toLowerCase())) {
+      if (TOTAL_LABELS.has(rawTicker.toLowerCase())) reportedTotal = marketValue;
+      else if (marketValue) warnings.push(`${rawTicker} of ${formatCurrency(marketValue)} was not imported.`);
+      continue;
+    }
     // Custodian trailer rows: long disclaimer text in the first column with
     // no other data — skip anything with no ticker and no quantity/price
-    if (!rawTicker && !parseNumberCell(get('quantity')) && !parseNumberCell(get('price'))) continue;
+    if (!rawTicker && !parseNumberCell(get('quantity')) && !parseNumberCell(get('price'))) {
+      if (marketValue) warnings.push(`${name} at ${formatCurrency(marketValue)} was not imported: it has no symbol, quantity or price.`);
+      continue;
+    }
 
     let style = cellToText(get('style')).trim();
     let securityName = name;
@@ -144,14 +195,22 @@ export function tableToAccounts(rows, defaultAccountName) {
       if (!securityName) securityName = dbEntry.name;
       if (!style) style = dbEntry.style;
     }
+    if (!style && /\bmoney market\b/i.test(securityName)) style = 'Cash';
+
+    const amounts = normalizeAmounts(
+      parseNumberCell(get('quantity')), parseNumberCell(get('price')), marketValue, style === 'Cash');
+    const value = amounts.quantity * amounts.price;
+    importedValue += value;
+    if (marketValue && !agrees(value, marketValue, amounts.quantity === parseNumberCell(get('quantity')) ? 0.005 : 0.05)) {
+      warnings.push(`${rawTicker || name} came in at ${formatCurrency(value)}, but the file values it at ${formatCurrency(marketValue)}.`);
+    }
 
     const costBasis = parseNumberCell(get('costBasis'));
     const holding = {
       ticker: rawTicker,
       securityName,
       style,
-      quantity: parseNumberCell(get('quantity')),
-      price: parseNumberCell(get('price')),
+      ...amounts,
       costBasis: costBasis > 0 ? costBasis : 0,
       acquiredDate: parseDateCell(get('acquiredDate')),
       proposedChange: parseNumberCell(get('proposedChange')),
@@ -175,5 +234,9 @@ export function tableToAccounts(rows, defaultAccountName) {
       rowCount += holdings.length;
     }
   }
-  return { accounts, rowCount };
+  // Rows can all agree and the file still hold money we never saw
+  if (reportedTotal && accounts.length === 1 && warnings.length === 0 && !agrees(importedValue, reportedTotal, 0.01)) {
+    warnings.push(`${accounts[0].name} came in at ${formatCurrency(importedValue)}, but the file's total is ${formatCurrency(reportedTotal)}.`);
+  }
+  return { accounts, rowCount, warnings };
 }

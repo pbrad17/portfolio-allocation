@@ -11,6 +11,8 @@
 // cost basis, acquisition date, and proposed change are position-specific and
 // must never be copied from another lot.
 
+import { TICKER_DB } from '../data/tickerDb';
+
 /**
  * Find the holding to autofill from.
  *
@@ -44,4 +46,32 @@ export function findSessionHolding(accounts, ticker, excludeHoldingId) {
     }
   }
   return null;
+}
+
+/**
+ * Give an imported row the same treatment as a typed ticker: custom security,
+ * then a row already in the session, then an accepted override, then an
+ * earlier lookup. A custodian file knows none of these, so without this a
+ * refreshed export would undo the advisor's corrections.
+ *
+ * A style that differs from the static database came from the file itself
+ * (this app's own export) and is kept. Only name and style ever change.
+ */
+export function classifyImported(holding, { accounts, customSecurities, resolvedSecurities }) {
+  const t = holding.ticker?.toUpperCase().trim();
+  if (!t || (holding.style && holding.style !== TICKER_DB[t]?.style)) return holding;
+
+  const custom = customSecurities[t];
+  if (custom) return { ...holding, securityName: custom.name || holding.securityName, style: `Custom: ${t}` };
+
+  const resolved = resolvedSecurities[t];
+  const match = findSessionHolding(accounts, t)
+    || (resolved && (resolved.override || !TICKER_DB[t])
+      ? { securityName: resolved.name, style: resolved.style } : null);
+  if (!match) return holding;
+  return {
+    ...holding,
+    securityName: match.securityName || holding.securityName,
+    style: match.style || holding.style,
+  };
 }

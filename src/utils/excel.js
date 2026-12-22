@@ -150,7 +150,7 @@ export async function exportToExcel({ assumptions, accounts }) {
 // Schwab/Fidelity quirks, TICKER_DB backfill, totals-row skipping).
 // ---------------------------------------------------------------------------
 
-// Parse an .xlsx ArrayBuffer into { accounts, skippedSheets, rowCount }.
+// Parse an .xlsx ArrayBuffer into { accounts, skippedSheets, rowCount, warnings }.
 // Throws on unreadable files. Accounts hold plain holding objects (no ids —
 // AppContext.importAccounts assigns them).
 export async function importFromExcel(arrayBuffer) {
@@ -159,6 +159,7 @@ export async function importFromExcel(arrayBuffer) {
 
   const accounts = [];
   const skippedSheets = [];
+  const warnings = [];
   let rowCount = 0;
 
   for (const ws of wb.worksheets) {
@@ -175,7 +176,8 @@ export async function importFromExcel(arrayBuffer) {
     }
     accounts.push(...result.accounts);
     rowCount += result.rowCount;
+    warnings.push(...result.warnings);
   }
 
-  return { accounts, skippedSheets, rowCount };
+  return { accounts, skippedSheets, rowCount, warnings };
 }

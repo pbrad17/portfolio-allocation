@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '../AppContext';
-import { formatDateFile } from '../utils/formatting';
+import { formatCurrency, formatDateFile } from '../utils/formatting';
 import { getTaxStatus } from '../data/accountTax';
+import { getAccountTotal } from '../utils/calculations';
+import { download } from '../utils/download';
+import { useUnsavedChanges } from '../utils/useUnsavedChanges';
 
 // Header controls: two dropdowns (Export / Import) instead of a growing row
 // of buttons. Holdings import accepts .xlsx AND .csv (routed by extension)
@@ -48,6 +51,7 @@ function MenuItem({ onClick, title, children, disabled }) {
 
 export default function SessionControls() {
   const { assumptions, accounts, customSecurities, resolvedSecurities, loadSession, importAccounts, refreshPrices } = useAppContext();
+  const { count: unsavedCount, hasUnsaved, markSaved } = useUnsavedChanges();
   const jsonRef = useRef();
   const holdingsRef = useRef();
   const [openMenu, setOpenMenu] = useState(null); // 'export' | 'import' | null
@@ -60,15 +64,6 @@ export default function SessionControls() {
 
   const baseName = () => assumptions.clientName.replace(/\s+/g, '_') || 'Portfolio';
   const closeMenus = () => setOpenMenu(null);
-
-  const download = (blob, filename) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   // --- Session JSON ---------------------------------------------------------
 
@@ -102,11 +97,32 @@ export default function SessionControls() {
     };
     const json = JSON.stringify(data, null, 2);
     download(new Blob([json], { type: 'application/json' }), `${baseName()}_Portfolio_${formatDateFile(assumptions.asOfDate)}.json`);
+    markSaved();
   };
+
+  // Ctrl+S exports the session. Fields commit on blur, so leave the focused
+  // one first or the value being typed would miss the file.
+  const exportRef = useRef(handleSessionExport);
+  useEffect(() => { exportRef.current = handleSessionExport; });
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 's') return;
+      e.preventDefault();
+      if (e.repeat) return;
+      const field = document.activeElement;
+      field?.blur();
+      setTimeout(() => { exportRef.current(); field?.focus(); }, 0);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const loadSessionFile = async (file) => {
     try {
       const data = JSON.parse(await file.text());
+      if (hasUnsaved() && !window.confirm(
+        'This session has changes you have not exported. Loading another session will replace them. Load anyway?'
+      )) return;
       loadSession(data);
       alert(`Session loaded: ${data.assumptions?.clientName || 'Unknown'} — ${data.assumptions?.asOfDate || 'N/A'}`);
     } catch {
@@ -179,7 +195,7 @@ export default function SessionControls() {
   const importHoldingsFiles = async (files) => {
     setBusy(true);
     try {
-      const merged = { accounts: [], rowCount: 0 };
+      const merged = { accounts: [], rowCount: 0, warnings: [] };
       const skippedSheets = [];
       const empty = [];
       for (const file of files) {
@@ -193,6 +209,7 @@ export default function SessionControls() {
         if (result?.accounts?.length > 0) {
           merged.accounts.push(...result.accounts);
           merged.rowCount += result.rowCount || 0;
+          merged.warnings.push(...result.warnings);
         } else {
           empty.push(file.name);
           if (result?.skippedSheets?.length) skippedSheets.push(...result.skippedSheets);
@@ -201,7 +218,7 @@ export default function SessionControls() {
 
       if (merged.accounts.length === 0) {
         alert(
-          'No holdings found. The importer needs a header row with a "Ticker" or "Symbol" column ' +
+          'No holdings found. The importer needs a header row with a "Ticker", "Symbol" or "Symbol/CUSIP" column ' +
           '(plus columns like Quantity/Shares, Price, Cost Basis...). Schwab and Fidelity position ' +
           'exports are supported as-is.' +
           (skippedSheets.length ? ` Sheets checked: ${skippedSheets.join(', ')}` : '')
@@ -214,12 +231,12 @@ export default function SessionControls() {
 
       const fileName = files.length === 1 ? files[0].name : `${files.length} files`;
       const hasRealAccounts = accounts.some(a => a.holdings.some(h => h.ticker));
-      if (!hasRealAccounts) {
-        // Nothing to protect — import straight in
+      if (!hasRealAccounts && merged.warnings.length === 0) {
+        // Nothing to protect or to check — import straight in
         importAccounts(merged.accounts, 'replace');
         setTimeout(() => refreshPrices(), 50);
       } else {
-        setPendingImport({ ...merged, fileName });
+        setPendingImport({ ...merged, fileName, hasRealAccounts });
       }
     } catch (err) {
       alert(`Import failed: ${err?.message || err}`);
@@ -326,12 +343,22 @@ export default function SessionControls() {
 
   return (
     <div className="flex gap-2">
+      {unsavedCount > 0 && (
+        <button
+          onClick={handleSessionExport}
+          title="Save the session file (Ctrl+S)"
+          className="flex items-center gap-2 px-3 py-2 text-sm text-accent rounded border border-accent/40 hover:bg-accent/10 transition-colors whitespace-nowrap"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
+          {unsavedCount} unsaved change{unsavedCount === 1 ? '' : 's'}
+        </button>
+      )}
       <MenuButton
         label="Export"
         open={openMenu === 'export'}
         onToggle={() => setOpenMenu(openMenu === 'export' ? null : 'export')}
       >
-        <MenuItem onClick={handleSessionExport} title="Full session backup: assumptions, accounts, custom securities, overrides">
+        <MenuItem onClick={handleSessionExport} title="Full session backup: assumptions, accounts, custom securities, overrides (Ctrl+S)">
           Session (.json)
         </MenuItem>
         <MenuItem onClick={handleExcelExport} disabled={busy} title="Formatted workbook — Summary sheet plus one sheet per account">
@@ -388,13 +415,21 @@ export default function SessionControls() {
             </p>
             <ul className="text-sm mb-4 space-y-0.5 max-h-40 overflow-y-auto">
               {pendingImport.accounts.map(a => (
-                <li key={a.name} className="text-steel-blue">• {a.name} <span className="text-text-primary/50">({a.holdings.length})</span></li>
+                <li key={a.name} className="text-steel-blue">• {a.name} <span className="text-text-primary/50">({a.holdings.length} · {formatCurrency(getAccountTotal(a.holdings))})</span></li>
               ))}
             </ul>
-            <p className="text-xs text-text-primary/50 mb-4">
+            {pendingImport.warnings.length > 0 && (
+              <div className="mb-4 rounded border border-accent/50 bg-accent/10 px-3 py-2 text-sm">
+                <p className="font-semibold text-accent mb-1">Check against the custodian file</p>
+                <ul className="space-y-1 max-h-40 overflow-y-auto">
+                  {pendingImport.warnings.map((w, i) => <li key={i}>{w}</li>)}
+                </ul>
+              </div>
+            )}
+            {pendingImport.hasRealAccounts && <p className="text-xs text-text-primary/50 mb-4">
               Add keeps the accounts already on the Securities tab (typical when importing one custodian file at a time).
               Replace clears them first. Assumptions and custom securities are kept either way; live prices refresh after import.
-            </p>
+            </p>}
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => resolvePendingImport('cancel')}
@@ -402,17 +437,17 @@ export default function SessionControls() {
               >
                 Cancel
               </button>
-              <button
+              {pendingImport.hasRealAccounts && <button
                 onClick={() => resolvePendingImport('replace')}
                 className="px-3 py-1.5 text-sm rounded border border-negative/60 text-negative hover:bg-negative/10 transition-colors"
               >
                 Replace all accounts
-              </button>
+              </button>}
               <button
                 onClick={() => resolvePendingImport('add')}
                 className="px-3 py-1.5 text-sm rounded bg-accent/80 border border-accent text-title-bg font-semibold hover:bg-accent transition-colors"
               >
-                Add to existing
+                {pendingImport.hasRealAccounts ? 'Add to existing' : 'Import anyway'}
               </button>
             </div>
           </div>
