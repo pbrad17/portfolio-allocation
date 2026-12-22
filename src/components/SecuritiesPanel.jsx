@@ -6,7 +6,7 @@ import {
   getMarketValue, getPostValue, getAccountTotal,
   getUnrealizedGain, getRealizedGain, getGainSummary, hasKnownBasis, isLongTerm,
 } from '../utils/calculations';
-import { formatCurrency, formatPercent } from '../utils/formatting';
+import { formatCurrency, formatPercent, parseAmount } from '../utils/formatting';
 import { getTaxStatus, isSheltered, taxStatusLabel, TAX_STATUSES, TAX_STATUS_OPTIONS } from '../data/accountTax';
 
 function formatWithCommas(value, decimals = 2) {
@@ -32,8 +32,8 @@ function NumericInput({ value, onChange, className, placeholder, decimals = 2 })
 
   const handleBlur = () => {
     setEditing(false);
-    const parsed = parseFloat(raw.replace(/,/g, '')) || 0;
-    onChange(parsed);
+    const parsed = parseAmount(raw);
+    if (parsed != null) onChange(parsed); // unreadable text leaves the old value
   };
 
   const handleKeyDown = (e) => {
@@ -85,6 +85,14 @@ function PriceFreshnessDot({ status, hasPrice }) {
       <span
         className="absolute top-1/2 -translate-y-1/2 -right-1.5 w-2 h-2 rounded-full bg-positive"
         title={`Live Yahoo Finance quote${status.date ? ` — as of ${status.date}` : ''}`}
+      />
+    );
+  }
+  if (status?.status === 'foreign') {
+    return (
+      <span
+        className="absolute top-1/2 -translate-y-1/2 -right-1.5 w-2 h-2 rounded-full bg-negative"
+        title={`Yahoo quotes this listing in ${status.currency}, so its price was not used. Make sure the price here is in US dollars.`}
       />
     );
   }
@@ -281,6 +289,13 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') handleTickerBlur();
+  };
+
+  const handleRemove = () => {
+    const label = ticker || holding.securityName;
+    const hasContent = label || holding.quantity || holding.proposedChange;
+    if (hasContent && !window.confirm(`Remove ${label || 'this holding'} (${formatCurrency(mv)})? This cannot be undone.`)) return;
+    removeHolding(accountId, holding.id);
   };
 
   return (
@@ -505,7 +520,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
             </button>
           </div>
           <button
-            onClick={() => removeHolding(accountId, holding.id)}
+            onClick={handleRemove}
             className="text-negative/70 hover:text-negative text-lg leading-none"
             title="Remove holding"
           >
@@ -544,6 +559,14 @@ function AccountTab({ account }) {
   const gains = getGainSummary([account], assumptions.asOfDate);
   const sheltered = isSheltered(account);
   const taxStatus = getTaxStatus(account);
+
+  const handleRemoveAccount = () => {
+    const count = account.holdings.filter(h => h.ticker || h.securityName).length;
+    if (count > 0 && !window.confirm(
+      `Remove ${account.name} and its ${count} holding${count === 1 ? '' : 's'} (${formatCurrency(marketTotal)})? This cannot be undone.`
+    )) return;
+    removeAccount(account.id);
+  };
 
   const saveName = () => {
     renameAccount(account.id, editName || account.name);
@@ -616,7 +639,7 @@ function AccountTab({ account }) {
         </label>
         {accounts.length > 1 && (
           <button
-            onClick={() => removeAccount(account.id)}
+            onClick={handleRemoveAccount}
             className="ml-auto px-2 py-1 rounded border border-transparent text-negative/70 hover:text-negative hover:border-negative/40 hover:bg-negative/10 text-sm transition-colors"
             title="Remove this account and all of its holdings"
           >

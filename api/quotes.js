@@ -23,6 +23,13 @@ async function fetchChartMeta(symbol) {
   return data?.chart?.result?.[0]?.meta || null;
 }
 
+// The market's own calendar day. A UTC date would put mutual fund prices,
+// which are struck in the evening, on the following day.
+export function marketDate(meta) {
+  if (!meta.regularMarketTime) return null;
+  return new Date((meta.regularMarketTime + (meta.gmtoffset || 0)) * 1000).toISOString().split('T')[0];
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -62,9 +69,7 @@ export default async function handler(req, res) {
         results[symbol] = {
           price,
           name: meta.shortName || meta.longName || symbol,
-          date: meta.regularMarketTime
-            ? new Date(meta.regularMarketTime * 1000).toISOString().split('T')[0]
-            : null,
+          date: marketDate(meta),
           // Additive fields — every existing consumer reads price/name/date
           // and is unaffected by their presence.
           previousClose,

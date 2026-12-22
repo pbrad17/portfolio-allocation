@@ -94,7 +94,8 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   custodian preambles, column synonyms, Schwab/Fidelity quirks, TICKER_DB
   backfill). Schwab Advisor Center's `Symbol/CUSIP` header is accepted. Rows
   are tied out to the custodian's own market value (never stored): bonds
-  quoted per $100 of face are saved as face/100 units, the `Cash & Cash
+  quoted per $100 of face are saved as face/100 units (with no market value to
+  check, a CUSIP held in the thousands near par is read that way, with a warning), the `Cash & Cash
   Investments` row becomes `$$$$`, and any money that was skipped or
   disagrees comes back in `warnings`, which SessionControls shows BEFORE the
   import lands. This app's own exports are exempt (their Market Value is
@@ -112,6 +113,17 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   proposed change as an order, sells first, with cash after trades, oversell
   and cash-shortfall warnings, and a CSV download. `$$$$` is cash, never an
   order; CUSIPs get no share count. App-only, not in the PDF.
+- `src/utils/priceStatus.js` — which held tickers have a live price (drives the
+  price bar, which claims a date only when all of them do) and `isUsdQuote`:
+  a quote in another currency is NEVER used as dollars (status `foreign`).
+- `src/utils/sessionFile.js` — `sessionProblem` checks a whole session file
+  BEFORE anything loads; `loadSession` starts from blank, never from the
+  previous client's values.
+- `src/utils/formatting.js` — `parseAmount` for typed money (unreadable text
+  keeps the old value, never 0) and `todayIso` for today's date. Never use
+  `toISOString()` for a calendar date: it is UTC, tomorrow in a US evening.
+- `getClassificationGaps` (calculations.js) — holdings with no style and custom
+  securities not summing to 100%, stated on the Summary, PDF tab and PDF.
 - `src/utils/unsavedChanges.js` + `useUnsavedChanges.js` — counts edits since
   the last session export/load; live-quote prices do not count. Memory only.
 - `src/components/PdfPanel.jsx` — @react-pdf/renderer. Hard-won layout

@@ -324,6 +324,7 @@ async function lookupSymbol(symbol) {
   return {
     name,
     price: meta.regularMarketPrice,
+    currency: meta.currency || null,
     style,
     category,
     confidence,

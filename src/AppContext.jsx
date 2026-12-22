@@ -2,6 +2,8 @@ import { createContext, useContext, useState, useCallback, useEffect, useRef } f
 import { TICKER_DB } from './data/tickerDb';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './utils/nameSimilarity';
 import { findSessionHolding, classifyImported } from './utils/sessionLookup';
+import { todayIso } from './utils/formatting';
+import { isUsdQuote } from './utils/priceStatus';
 import { inferTaxStatus, getTaxStatus, withInferredTaxStatus, TAX_STATUSES } from './data/accountTax';
 
 const AppContext = createContext();
@@ -76,12 +78,12 @@ function applySweep(account) {
   return { ...account, holdings };
 }
 
+function defaultAssumptions() {
+  return { clientName: '', asOfDate: todayIso(), targetProfile: '75/25' };
+}
+
 export function AppProvider({ children }) {
-  const [assumptions, setAssumptions] = useState({
-    clientName: '',
-    asOfDate: new Date().toISOString().split('T')[0],
-    targetProfile: '75/25',
-  });
+  const [assumptions, setAssumptions] = useState(defaultAssumptions);
 
   const [accounts, setAccounts] = useState([createEmptyAccount(1)]);
   const [customSecurities, setCustomSecurities] = useState({});
@@ -95,10 +97,10 @@ export function AppProvider({ children }) {
   const [activeTab, setActiveTab] = useState('assumptions');
   const [showZeroRows, setShowZeroRows] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem('bp-theme') || 'light');
-  const [priceDate, setPriceDate] = useState('March 4, 2026');
   const [priceLoading, setPriceLoading] = useState(false);
-  // Per-ticker live-quote freshness: { TICKER: { status, price?, date? } }.
-  // status: 'loading' | 'live' | 'failed'. No entry = only the static DB
+  // Per-ticker live-quote freshness: { TICKER: { status, price?, date?, currency? } }.
+  // status: 'loading' | 'live' | 'failed' | 'foreign' (quoted in another
+  // currency, so not used). price is the last live one. No entry = only the static DB
   // snapshot price has ever been used for that ticker (shown as stale).
   const [quoteStatus, setQuoteStatus] = useState({});
   // Tier-1 name alerts from price refresh: { TICKER: liveName }. Not persisted.
@@ -199,7 +201,10 @@ export function AppProvider({ children }) {
       }
 
       // Lookup prices come straight from Yahoo — record the row as live
-      if (result.price != null) {
+      if (!isUsdQuote(result)) {
+        setQuoteStatus(prev => ({ ...prev, [t]: { status: 'foreign', currency: result.currency } }));
+        result.price = 0; // unknown in dollars, so the advisor enters it
+      } else if (result.price != null) {
         setQuoteStatus(prev => ({ ...prev, [t]: { status: 'live', price: result.price, date: null } }));
       }
 
@@ -550,39 +555,36 @@ export function AppProvider({ children }) {
 
   const loadSession = useCallback((data) => {
     setSessionEpoch(n => n + 1);
-    if (data.assumptions) setAssumptions(prev => ({ ...prev, ...data.assumptions }));
-    if (data.customSecurities) setCustomSecurities(data.customSecurities);
+    // Start from blank, never from the previous client: old files lack fields.
+    // Quotes start over too, since the file brings its own prices.
+    setAssumptions({ ...defaultAssumptions(), ...data.assumptions });
+    setCustomSecurities(data.customSecurities || {});
+    setQuoteStatus({});
     if (data.resolvedSecurities) {
       setResolvedSecurities(prev => ({ ...prev, ...data.resolvedSecurities }));
     }
-    if (data.accounts) {
-      holdingIdCounter = 1;
-      const loaded = data.accounts.map(acct => withInferredTaxStatus({
-        ...acct,
-        // Backward compat: session files older than v1.3 lack the managed flag
-        managed: acct.managed !== false ? true : false,
-        holdings: acct.holdings.map(h => ({
-          ...createEmptyHolding(),
-          ...h,
-          id: holdingIdCounter++,
-        })),
-      }));
-      setAccounts(loaded);
-    }
+    holdingIdCounter = 1;
+    setAccounts(data.accounts.map(acct => withInferredTaxStatus({
+      ...acct,
+      // Backward compat: session files older than v1.3 lack the managed flag
+      managed: acct.managed !== false ? true : false,
+      holdings: acct.holdings.map(h => ({
+        ...createEmptyHolding(),
+        ...h,
+        id: holdingIdCounter++,
+      })),
+    })));
   }, []);
 
   // Apply a /api/quotes response to all price stores: in-memory TICKER_DB,
   // resolved securities, current holdings, per-ticker quote status, and the
   // Tier-1 name audit. `requested` = every symbol we asked for, so symbols
   // Yahoo skipped get marked 'failed' instead of silently staying stale.
-  const applyPriceMap = useCallback((priceMap, requested) => {
-    let latestDate = null;
+  const applyPriceMap = useCallback((quotes, requested) => {
+    const priceMap = Object.fromEntries(Object.entries(quotes).filter(([, q]) => isUsdQuote(q)));
     for (const [symbol, data] of Object.entries(priceMap)) {
       if (TICKER_DB[symbol]) {
         TICKER_DB[symbol].price = data.price;
-      }
-      if (data.date && (!latestDate || data.date > latestDate)) {
-        latestDate = data.date;
       }
     }
 
@@ -615,6 +617,13 @@ export function AppProvider({ children }) {
           changed = true;
         }
       }
+      // Clear any foreign price remembered before currencies were checked
+      for (const [symbol, data] of Object.entries(quotes)) {
+        if (next[symbol]?.price && !isUsdQuote(data)) {
+          next[symbol] = { ...next[symbol], price: 0 };
+          changed = true;
+        }
+      }
       return changed ? next : prev;
     });
 
@@ -627,22 +636,18 @@ export function AppProvider({ children }) {
       }),
     })));
 
-    // Freshness bookkeeping: got a quote → live; asked but got nothing → failed
+    // Freshness bookkeeping: got a quote → live (or foreign, and unused);
+    // asked but got nothing → failed
     setQuoteStatus(prev => {
       const next = { ...prev };
       for (const symbol of requested) {
-        const data = priceMap[symbol];
-        next[symbol] = data
-          ? { status: 'live', price: data.price, date: data.date || null }
-          : { status: 'failed' };
+        const data = quotes[symbol];
+        if (!data) next[symbol] = { ...prev[symbol], status: 'failed' };
+        else if (isUsdQuote(data)) next[symbol] = { status: 'live', price: data.price, date: data.date || null };
+        else next[symbol] = { status: 'foreign', currency: data.currency };
       }
       return next;
     });
-
-    if (latestDate) {
-      const d = new Date(latestDate + 'T00:00:00');
-      setPriceDate(d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
-    }
   }, []);
 
   const refreshPrices = useCallback(async () => {
@@ -680,9 +685,7 @@ export function AppProvider({ children }) {
       }
       setQuoteStatus(prev => {
         const next = { ...prev };
-        for (const t of inUse) {
-          if (next[t]?.status !== 'live') next[t] = { status: 'failed' };
-        }
+        for (const t of inUse) next[t] = { ...prev[t], status: 'failed' };
         return next;
       });
     } finally {
@@ -699,7 +702,7 @@ export function AppProvider({ children }) {
     setQuoteStatus(prev => {
       // Already in flight — don't double-fetch
       if (prev[t]?.status === 'loading') return prev;
-      return { ...prev, [t]: { status: 'loading' } };
+      return { ...prev, [t]: { ...prev[t], status: 'loading' } };
     });
     try {
       const resp = await fetch(`/api/quotes?symbols=${encodeURIComponent(t)}`);
@@ -707,7 +710,7 @@ export function AppProvider({ children }) {
       const priceMap = await resp.json();
       applyPriceMap(priceMap, [t]);
     } catch {
-      setQuoteStatus(prev => ({ ...prev, [t]: { status: 'failed' } }));
+      setQuoteStatus(prev => ({ ...prev, [t]: { ...prev[t], status: 'failed' } }));
     }
   }, [applyPriceMap]);
 
@@ -737,7 +740,7 @@ export function AppProvider({ children }) {
     updateHolding, addHolding, removeHolding, moveHolding, reorderHolding, toggleSweep,
     toggleManaged, sortHoldings,
     loadSession, importAccounts, sessionEpoch,
-    priceDate, priceLoading, refreshPrices,
+    priceLoading, refreshPrices,
     quoteStatus, fetchLiveQuote,
   };
 

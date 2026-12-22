@@ -1,5 +1,6 @@
 import { STYLE_TO_CATEGORY, SUMMARY_SECTIONS, TARGET_ROLLUP } from '../data/styleMapping';
 import { isSheltered } from '../data/accountTax';
+import { formatCurrency, formatPercent } from './formatting';
 
 export function getMarketValue(holding) {
   return (holding.quantity || 0) * (holding.price || 0);
@@ -172,6 +173,37 @@ function getCategoryTotals(accounts, customSecurities) {
     }
   }
   return categoryTotals;
+}
+
+// Where getCategoryTotals has to guess or comes up short, in sentences for the
+// Summary, the PDF tab and the PDF itself.
+export function getClassificationGaps(accounts, customSecurities = {}) {
+  const unstyled = { names: new Set(), value: 0 };
+  const customValues = {};
+  for (const h of accounts.flatMap(a => a.holdings)) {
+    const value = getPostValue(h);
+    if (Math.abs(value) < 0.005) continue;
+    const custom = h.style?.startsWith('Custom: ') ? h.style.slice(8) : null;
+    if (custom && customSecurities[custom]) {
+      customValues[custom] = (customValues[custom] || 0) + value;
+    } else if (custom || !STYLE_TO_CATEGORY[h.style]) {
+      unstyled.names.add(h.ticker || h.securityName || 'an unnamed holding');
+      unstyled.value += value;
+    }
+  }
+
+  const gaps = [];
+  const names = [...unstyled.names];
+  if (names.length > 0) {
+    const list = names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '');
+    gaps.push(`${list} (${formatCurrency(unstyled.value)}) ${names.length === 1 ? 'has' : 'have'} no style, so ${names.length === 1 ? 'it counts' : 'they count'} as Other Equity.`);
+  }
+  for (const [ticker, value] of Object.entries(customValues)) {
+    const split = Object.values(customSecurities[ticker].allocations).reduce((s, pct) => s + pct, 0);
+    if (Math.abs(split - 1) < 0.0005) continue;
+    gaps.push(`${ticker} is split ${formatPercent(split)} across categories instead of 100%, so ${formatCurrency(Math.abs(1 - split) * value)} is ${split < 1 ? 'left out' : 'counted twice'}.`);
+  }
+  return gaps;
 }
 
 // Portfolio columns / targets / reallocation are computed on the managed

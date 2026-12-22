@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { AppProvider, useAppContext } from './AppContext';
 import { formatDate } from './utils/formatting';
+import { getPriceStatus } from './utils/priceStatus';
 import AssumptionsPanel from './components/AssumptionsPanel';
 import SecuritiesPanel from './components/SecuritiesPanel';
 import PositionsPanel from './components/PositionsPanel';
@@ -47,8 +49,20 @@ function ThemeToggle() {
   );
 }
 
+function priceMessage({ held, unpriced, date }) {
+  if (held === 0) return 'No live prices loaded yet (Yahoo Finance).';
+  if (unpriced.length > 0) {
+    const more = unpriced.length > 3 ? ` and ${unpriced.length - 3} more` : '';
+    return `No live price for ${unpriced.slice(0, 3).join(', ')}${more} — check ${unpriced.length === 1 ? 'it' : 'them'} before generating a report.`;
+  }
+  const day = date ? new Date(date + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'today';
+  return `Prices as of ${day} (per Yahoo Finance) — update prices as needed before generating report.`;
+}
+
 function AppContent() {
-  const { activeTab, setActiveTab, assumptions, priceDate, priceLoading, refreshPrices } = useAppContext();
+  const { activeTab, setActiveTab, assumptions, accounts, quoteStatus, priceLoading, refreshPrices } = useAppContext();
+  const prices = useMemo(() => getPriceStatus(accounts, quoteStatus), [accounts, quoteStatus]);
+  const pricesConfirmed = prices.held > 0 && prices.unpriced.length === 0;
 
   return (
     <div className="min-h-screen bg-title-bg text-text-primary">
@@ -115,12 +129,11 @@ function AppContent() {
       {/* Price notice */}
       <div className="bg-alt-bg/50 border-b border-border-light px-6 py-2 text-xs text-steel-blue flex items-center gap-3">
         <span
-          className={`w-1.5 h-1.5 rounded-full shrink-0 ${priceLoading ? 'bg-accent animate-pulse' : 'bg-positive'}`}
+          className={`w-1.5 h-1.5 rounded-full shrink-0 ${priceLoading ? 'bg-accent animate-pulse' : pricesConfirmed ? 'bg-positive' : 'bg-amber-400'}`}
           aria-hidden="true"
         />
-        <span>
-          {priceLoading ? 'Updating prices...' : `Prices as of ${priceDate}`}
-          {' '} (per Yahoo Finance) — update prices as needed before generating report.
+        <span data-testid="price-status" title={prices.unpriced.join(', ') || undefined}>
+          {priceLoading ? 'Updating prices...' : priceMessage(prices)}
         </span>
         <button
           onClick={refreshPrices}

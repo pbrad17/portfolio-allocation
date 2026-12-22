@@ -48,6 +48,8 @@ function headerText(cell) {
     .replace(/^(symbol|ticker) ?(\/|or|&|\() ?cusip ?#?\)?$/, '$1');
 }
 
+const CUSIP_RE = /^(?=.*\d)[A-Z0-9]{9}$/;
+
 // Do two dollar amounts agree, allowing for prices rounded to the cent?
 function agrees(a, b, tolerance = 0.005) {
   return Math.abs(a - b) <= Math.max(1, Math.abs(b) * tolerance);
@@ -63,6 +65,13 @@ function normalizeAmounts(quantity, price, value, isCash) {
   // Cash and money market rows often carry nothing but a value
   if (isCash && !quantity) return { quantity: value, price: 1 };
   return { quantity, price };
+}
+
+// With no custodian value to check, a CUSIP held in the thousands at a price
+// near par is a bond quoted per $100 of face, unless its cost disagrees.
+function isFaceAmount(ticker, quantity, price, costBasis) {
+  return CUSIP_RE.test(ticker) && quantity >= 1000 && price >= 20 && price <= 200
+    && !(costBasis > (quantity * price) / 10);
 }
 
 // 'last price change' must not beat 'last price' — synonyms are exact-match
@@ -129,8 +138,9 @@ export function findHeaderRow(rows) {
     if (colMap.ticker != null) {
       // This app's own exports carry a computed Market Value that goes stale
       // when a quantity is edited in the file, so it cannot check anything.
-      if ((rows[r] || []).some(cell => headerText(cell) === 'post value')) delete colMap.marketValue;
-      return { headerRowIndex: r, colMap };
+      const ownExport = (rows[r] || []).some(cell => headerText(cell) === 'post value');
+      if (ownExport) delete colMap.marketValue;
+      return { headerRowIndex: r, colMap, ownExport };
     }
   }
   return null;
@@ -144,7 +154,7 @@ export function findHeaderRow(rows) {
 export function tableToAccounts(rows, defaultAccountName) {
   const header = findHeaderRow(rows);
   if (!header) return null;
-  const { headerRowIndex, colMap } = header;
+  const { headerRowIndex, colMap, ownExport } = header;
 
   // Custodian preambles often name the account better than the file name
   // does — e.g. Schwab: "Positions for account Individual ...789 as of ..."
@@ -199,13 +209,18 @@ export function tableToAccounts(rows, defaultAccountName) {
 
     const amounts = normalizeAmounts(
       parseNumberCell(get('quantity')), parseNumberCell(get('price')), marketValue, style === 'Cash');
+    const costBasis = parseNumberCell(get('costBasis'));
+    const faceAmount = !ownExport && !marketValue && isFaceAmount(rawTicker, amounts.quantity, amounts.price, costBasis);
+    if (faceAmount) amounts.quantity /= 100;
     const value = amounts.quantity * amounts.price;
+    if (faceAmount) {
+      warnings.push(`${rawTicker} has no market value in the file. It was read as a bond priced per $100 of face, worth ${formatCurrency(value)}.`);
+    }
     importedValue += value;
     if (marketValue && !agrees(value, marketValue, amounts.quantity === parseNumberCell(get('quantity')) ? 0.005 : 0.05)) {
       warnings.push(`${rawTicker || name} came in at ${formatCurrency(value)}, but the file values it at ${formatCurrency(marketValue)}.`);
     }
 
-    const costBasis = parseNumberCell(get('costBasis'));
     const holding = {
       ticker: rawTicker,
       securityName,

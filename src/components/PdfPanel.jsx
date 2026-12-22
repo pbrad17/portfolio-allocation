@@ -7,7 +7,7 @@ import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { SUMMARY_SECTIONS } from '../data/styleMapping';
 import {
-  getSummaryData, getSectionTotal, getCapitalizationData,
+  getSummaryData, getSectionTotal, getCapitalizationData, getClassificationGaps,
   getAccountTotal, getMarketValue, getPostValue,
   hasKnownBasis, getUnrealizedGain, getRealizedGain, getGainSummary,
 } from '../utils/calculations';
@@ -184,7 +184,7 @@ function getVisibleCapCols(includeCapColumns) {
   return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
 
-function SummaryDoc({ assumptions, summaryRows, summaryTotal, sections, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty }) {
+function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty }) {
   const c = PALETTES[theme] || PALETTES.light;
   const s = stylesCache[theme] || stylesCache.light;
   // Sub-rows (e.g. Municipal Bonds under Investment Grade) are already
@@ -193,7 +193,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, sections, capData,
   const grandTotal = {
     portfolioDollar: summaryTotal,
     portfolioPct: mainRows.reduce((s, r) => s + r.portfolioPct, 0),
-    overallDollar: mainRows.reduce((s, r) => s + r.overallDollar, 0),
+    overallDollar: overallTotal,
     overallPct: mainRows.reduce((s, r) => s + r.overallPct, 0),
     targetPct: mainRows.reduce((s, r) => s + r.targetPct, 0),
     reallocation: mainRows.reduce((s, r) => s + r.reallocation, 0),
@@ -355,7 +355,8 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, sections, capData,
     const ROW_H = 14.9;
     const GRAND_TOTAL_H = 18;
     const ROLLUP_NOTE_H = hasRollupRows ? 14 : 0;
-    const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRowCount * ROW_H + GRAND_TOTAL_H + ROLLUP_NOTE_H;
+    const GAP_NOTES_H = classificationGaps.length * 22; // room for two lines each
+    const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRowCount * ROW_H + GRAND_TOTAL_H + ROLLUP_NOTE_H + GAP_NOTES_H;
     const available = PAGE_USABLE - estUsed - 24; // chart margins + safety
     const FULL_W = 352, FULL_H = 300, MIN_H = 160;
     const chartH = Math.round(Math.max(MIN_H, Math.min(FULL_H, available)));
@@ -392,6 +393,10 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, sections, capData,
             The Investment Grade row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
           </Text>
         )}
+
+        {classificationGaps.map(gap => (
+          <Text key={gap} style={{ fontSize: 6.5, color: c.steelBlue, marginTop: 4, paddingHorizontal: 4 }}>{gap}</Text>
+        ))}
 
         {chartImage && <Image src={chartImage} style={[s.chartImg, { width: chartW, height: chartH }]} />}
       </Page>
@@ -737,9 +742,14 @@ export default function PdfPanel() {
 
   const anySelected = Object.values(includeSections).some(Boolean);
 
-  const { rows: summaryRows, total: summaryTotal } = useMemo(
+  const { rows: summaryRows, total: summaryTotal, overallTotal } = useMemo(
     () => getSummaryData(accounts, targetProfile, customSecurities),
     [accounts, targetProfile, customSecurities]
+  );
+
+  const classificationGaps = useMemo(
+    () => getClassificationGaps(accounts, customSecurities),
+    [accounts, customSecurities]
   );
 
   // Capitalization PDF page reflects managed accounts only
@@ -780,6 +790,8 @@ export default function PdfPanel() {
           assumptions={assumptions}
           summaryRows={summaryRows}
           summaryTotal={summaryTotal}
+          overallTotal={overallTotal}
+          classificationGaps={classificationGaps}
           sections={sections}
           capData={capData}
           accounts={accounts}
@@ -806,9 +818,10 @@ export default function PdfPanel() {
       URL.revokeObjectURL(url);
     } catch (e) {
       console.error('PDF generation failed:', e);
+      alert(`PDF report failed: ${e?.message || e}`);
     }
     setGenerating(false);
-  }, [accounts, assumptions, summaryRows, summaryTotal, sections, capData, theme, fileName, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder]);
+  }, [accounts, assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, theme, fileName, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder]);
 
   return (
     <div>
@@ -998,6 +1011,9 @@ export default function PdfPanel() {
           {!anySelected && (
             <p className="text-negative text-xs mt-2">Select at least one section to generate the report.</p>
           )}
+          {includeSections.summary && classificationGaps.map(gap => (
+            <p key={gap} className="text-negative text-xs mt-2">{gap} The report will say so.</p>
+          ))}
         </div>
 
         <div className="text-xs text-text-primary/40">

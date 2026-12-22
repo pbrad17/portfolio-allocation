@@ -131,3 +131,46 @@ describe("this app's own exports", () => {
     expect(result.warnings).toEqual([]);
   });
 });
+
+describe('bonds in a file with no market value to check against', () => {
+  const bond = (quantity, price, extra = '') => load(
+    `Symbol/CUSIP,Description,Quantity,Price${extra && ',Cost Basis'}`,
+    `13063DGB8,CALIFORNIA ST 5% 2031,"${quantity}",${price}${extra && `,"${extra}"`}`);
+
+  it('reads the quantity as face value and says so', () => {
+    const result = bond('50,000', 101.5);
+    expect(getMarketValue(rows(result)[0])).toBe(50750);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('13063DGB8');
+    expect(result.warnings[0]).toContain('$50,750');
+  });
+
+  it('does the same when only that row is missing its market value', () => {
+    const result = load('Symbol,Quantity,Price,Market Value', '13063DGB8,50000,101.5,--', 'VTI,10,300,3000');
+    expect(rows(result)[0].quantity).toBe(500);
+    expect(result.warnings).toHaveLength(1);
+  });
+
+  it('leaves the row alone when its cost says the quantity is already right', () => {
+    const result = bond('1,000', 100, '95,000');
+    expect(rows(result)[0].quantity).toBe(1000);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('uses the cost to confirm a bond', () => {
+    expect(rows(bond('50,000', 101.5, '49,800'))[0].quantity).toBe(500);
+  });
+
+  it('leaves tickers, small quantities and prices unlike a bond alone', () => {
+    const result = load('Symbol,Quantity,Price', 'VTI,5000,300', '13063DGB8,500,101.5', '13063DGC6,2000,8.25');
+    expect(rows(result).map(h => h.quantity)).toEqual([5000, 500, 2000]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('never rescales this app\'s own export', () => {
+    const account = { name: 'Joint', holdings: [{ ticker: '13063DGB8', securityName: 'CA', style: 'Municipal Bonds', quantity: 2000, price: 101.5, costBasis: 0, proposedChange: 0 }] };
+    const result = importFromCsv(buildAccountCsv(account), 'Joint.csv');
+    expect(rows(result)[0].quantity).toBe(2000);
+    expect(result.warnings).toEqual([]);
+  });
+});

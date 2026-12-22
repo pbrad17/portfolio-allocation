@@ -4,6 +4,7 @@ import { formatCurrency, formatDateFile } from '../utils/formatting';
 import { getTaxStatus } from '../data/accountTax';
 import { getAccountTotal } from '../utils/calculations';
 import { download } from '../utils/download';
+import { sessionProblem } from '../utils/sessionFile';
 import { useUnsavedChanges } from '../utils/useUnsavedChanges';
 
 // Header controls: two dropdowns (Export / Import) instead of a growing row
@@ -120,13 +121,18 @@ export default function SessionControls() {
   const loadSessionFile = async (file) => {
     try {
       const data = JSON.parse(await file.text());
+      const problem = sessionProblem(data);
+      if (problem) {
+        alert(`${file.name} was not loaded: ${problem}. Nothing was changed.`);
+        return;
+      }
       if (hasUnsaved() && !window.confirm(
         'This session has changes you have not exported. Loading another session will replace them. Load anyway?'
       )) return;
       loadSession(data);
       alert(`Session loaded: ${data.assumptions?.clientName || 'Unknown'} — ${data.assumptions?.asOfDate || 'N/A'}`);
     } catch {
-      alert('Invalid JSON file');
+      alert(`${file.name} was not loaded: it is not a readable JSON file. Nothing was changed.`);
     }
   };
 

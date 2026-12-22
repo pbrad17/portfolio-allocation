@@ -33,3 +33,7 @@ describe('hasUserChanges', () => {
     expect(hasUserChanges(work(), work({ price: 305 }), { VTI: { status: 'failed' } })).toBe(true);
   });
 });
+
+it('still knows a live price once a later refresh fails', () => {
+  expect(hasUserChanges(work(), work({ price: 301 }), { VTI: { status: 'failed', price: 301 } })).toBe(false);
+});
