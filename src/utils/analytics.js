@@ -5,7 +5,7 @@
 // Everything here is a pure function over the same account/holding shapes the
 // rest of the app uses, so it is unit-testable without React.
 
-import { getMarketValue, getPostValue, getRealizedGain, getPortfolioTotal } from './calculations';
+import { getMarketValue, getPostValue, getRealizedGain, getPortfolioTotal, allocationAccounts } from './calculations';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
 import { NO_SYMBOL, isManagedAccount } from './ticker';
 
@@ -318,7 +318,7 @@ export function getPortfolioAnalysis({
   accounts, summaryRows, bands, concentrationThresholds, yieldByTicker, asOf,
 }) {
   const managed = (accounts || []).filter(a => a.managed !== false);
-  const portfolioTotal = getPortfolioTotal(managed);
+  const portfolioTotal = getPortfolioTotal(allocationAccounts(managed)); // the Summary's total
   const drift = getDriftAnalysis(summaryRows, bands, portfolioTotal);
   return {
     portfolioTotal,

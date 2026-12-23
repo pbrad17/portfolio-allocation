@@ -12,6 +12,7 @@ test.describe('cross-account autofill', () => {
     expect(dbName.length).toBeGreaterThan(0);
 
     await page.fill(NAME(1), 'Vanguard TSM ADVISOR EDIT');
+    await page.focus(STYLE(1)); // the list is built on use
     await page.selectOption(STYLE(1), 'Domestic Mid Value');
     await setNum(page, PRICE(1), '777.77');
     await setNum(page, QTY(1), '100');
@@ -58,10 +59,11 @@ test.describe('cross-account autofill', () => {
     await page.click('nav button:has-text("Accounts")');
     await enterTicker(page, TICKER(1), 'VTI');
     await page.fill(NAME(1), 'VTI As Custom');
-    await page.click(`${ROW(1)} td:last-child button`); // sparkle -> save to custom
+    await page.click(`${ROW(1)} button[title*="custom securit"]`); // sparkle
     await expect(page.locator(STYLE(1))).toHaveValue('Custom: VTI');
 
     // Put the session row on a plain style so the two sources differ
+    await page.focus(STYLE(1)); // the list is built on use
     await page.selectOption(STYLE(1), 'Domestic Mid Value');
     await page.click('button:has-text("+ Add Account")');
     await page.click('button:has-text("Account 2")');

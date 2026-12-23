@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
-import { getSummaryData } from '../utils/calculations';
+import { getSummaryData, getExcludedNote } from '../utils/calculations';
 import { getPortfolioAnalysis, DEFAULT_BANDS, DEFAULT_CONCENTRATION } from '../utils/analytics';
 import { isFetchableTicker } from '../utils/expenses';
 import { formatCurrency, formatPercent } from '../utils/formatting';
@@ -228,6 +228,9 @@ export default function AnalysisPanel() {
           A sleeve breaches on whichever band is tighter — the classic 5/25 rule. The relative band is what
           catches small sleeves: a 3.8% target can never be 5 points light.
         </p>
+        {getExcludedNote(accounts) && (
+          <p className="text-xs text-text-primary/70 mb-2">{getExcludedNote(accounts)}</p>
+        )}
         {drift.length === 0 ? (
           <p className="text-sm text-text-primary/50">Enter holdings and pick a target profile to see drift.</p>
         ) : (

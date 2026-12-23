@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useDeferredValue } from 'react';
 import { useAppContext } from '../AppContext';
 import { TICKER_DB } from '../data/tickerDb';
 import { STYLE_OPTIONS, displayName, sleeveOf } from '../data/styleMapping';
@@ -11,14 +11,17 @@ import { isFetchableTicker } from '../utils/expenses';
 import { canonicalTicker } from '../utils/ticker';
 import { getTaxStatus, isSheltered, taxStatusLabel, TAX_STATUSES, TAX_STATUS_OPTIONS } from '../data/accountTax';
 
-function formatWithCommas(value, decimals = 2) {
+// Made once: building a formatter for each field is slow in a large account
+const TWO_DECIMALS = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function formatWithCommas(value) {
   if (value === 0 || value === '' || value == null) return '';
   const num = typeof value === 'string' ? parseFloat(value) : value;
   if (isNaN(num)) return '';
-  return num.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return TWO_DECIMALS.format(num);
 }
 
-function NumericInput({ value, onChange, className, placeholder, decimals = 2 }) {
+function NumericInput({ value, onChange, className, placeholder }) {
   const [editing, setEditing] = useState(false);
   const [raw, setRaw] = useState('');
   const inputRef = useRef(null);
@@ -47,7 +50,7 @@ function NumericInput({ value, onChange, className, placeholder, decimals = 2 })
       ref={inputRef}
       type="text"
       inputMode="decimal"
-      value={editing ? raw : formatWithCommas(value, decimals)}
+      value={editing ? raw : formatWithCommas(value)}
       onFocus={handleFocus}
       onChange={handleChange}
       onBlur={handleBlur}
@@ -73,7 +76,7 @@ const HOLDING_COLS = [
   { label: 'Proposed Change', width: '130px', align: 'right', sort: h => h.proposedChange || 0, numeric: true },
   { label: 'Post Value',      width: '110px', align: 'right', sort: h => getPostValue(h), numeric: true },
   { label: '% of Acct',       width: '72px',  align: 'right', sort: h => getPostValue(h), numeric: true },
-  { label: '', key: 'actions', width: '148px', align: 'left' },
+  { label: '', key: 'actions', width: '240px', align: 'left' },
 ];
 
 // Freshness dot next to the price input. No entry in quoteStatus = the price
@@ -115,6 +118,65 @@ function PriceFreshnessDot({ status, hasPrice }) {
     );
   }
   return null;
+}
+
+const stroke = d => <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />;
+const EYE = 'M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10ZM12.3 10a2.3 2.3 0 1 1-4.6 0 2.3 2.3 0 0 1 4.6 0Z';
+const ICONS = {
+  eye: stroke(EYE),
+  eyeOff: stroke(`${EYE}M3.5 16.5l13-13`),
+  sparkle: <path d="M15.98 1.804a1 1 0 0 0-1.96 0l-.24 1.192a1 1 0 0 1-.784.784l-1.192.238a1 1 0 0 0 0 1.962l1.192.238a1 1 0 0 1 .784.785l.238 1.192a1 1 0 0 0 1.962 0l.238-1.192a1 1 0 0 1 .785-.785l1.192-.238a1 1 0 0 0 0-1.962l-1.192-.238a1 1 0 0 1-.785-.784l-.238-1.192ZM6.949 5.684a1 1 0 0 0-1.898 0l-.683 2.051a1 1 0 0 1-.633.633l-2.051.683a1 1 0 0 0 0 1.898l2.051.684a1 1 0 0 1 .633.632l.683 2.051a1 1 0 0 0 1.898 0l.683-2.051a1 1 0 0 1 .633-.633l2.051-.683a1 1 0 0 0 0-1.898l-2.051-.683a1 1 0 0 1-.633-.633L6.95 5.684ZM13.949 13.684a1 1 0 0 0-1.898 0l-.184.551a1 1 0 0 1-.632.633l-.551.183a1 1 0 0 0 0 1.898l.551.183a1 1 0 0 1 .633.633l.183.551a1 1 0 0 0 1.898 0l.184-.551a1 1 0 0 1 .632-.633l.551-.183a1 1 0 0 0 0-1.898l-.551-.184a1 1 0 0 1-.633-.632l-.183-.551Z" />,
+  up: stroke('M5 12.5l5-5 5 5'),
+  down: stroke('M5 7.5l5 5 5-5'),
+  remove: stroke('M5.5 5.5l9 9M14.5 5.5l-9 9'),
+};
+
+function RowButton({ icon, tone, title, pressed, ...props }) {
+  return (
+    <button
+      {...props}
+      title={title}
+      aria-label={title}
+      aria-pressed={pressed}
+      className={`w-7 h-7 flex items-center justify-center rounded border border-transparent transition-colors disabled:opacity-25 disabled:pointer-events-none ${tone}`}
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-[18px] h-[18px]" aria-hidden="true">
+        {icon}
+      </svg>
+    </button>
+  );
+}
+
+// The full list is about 35 choices. Building it for every row made a large
+// account slow to open, so a row holds only its own style until it is used.
+function StyleSelect({ value, onChange, customSecurities }) {
+  const [ready, setReady] = useState(false);
+  const load = () => setReady(true);
+  const styles = STYLE_OPTIONS.filter(s => ready || s.style === value);
+  const custom = Object.entries(customSecurities).filter(([t]) => ready || `Custom: ${t}` === value);
+  return (
+    <select
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      onPointerEnter={load}
+      onFocus={load}
+      className="w-44 bg-dark-bg border border-border text-text-primary px-1 py-1 rounded text-xs focus:outline-none focus:border-accent"
+    >
+      <option value="">Select style...</option>
+      {styles.map(s => (
+        <option key={s.style} value={s.style} className="bg-dark-bg">{displayName(s.style)}</option>
+      ))}
+      {custom.length > 0 && (
+        <optgroup label="Custom Securities">
+          {custom.map(([t, cs]) => (
+            <option key={`custom-${t}`} value={`Custom: ${t}`} className="bg-dark-bg">
+              Custom: {t}{cs.name ? ` - ${cs.name}` : ''}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </select>
+  );
 }
 
 function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn, sheltered, dragProps }) {
@@ -210,6 +272,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
   const unrealizedPct = unrealized != null && holding.costBasis > 0 ? unrealized / holding.costBasis : null;
   const holdingTerm = sheltered ? null : isLongTerm(holding.acquiredDate, assumptions.asOfDate);
   const isCashRow = /^\$+$/.test(ticker || '');
+  const sellingAll = mv > 0 && holding.proposedChange === -mv;
 
   const handleTickerBlur = async () => {
     const ticker = canonicalTicker(holding.ticker.toUpperCase().trim());
@@ -302,7 +365,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
 
   return (
     <tr
-      className={`border-b border-border-light hover:bg-alt-bg/50 ${dragProps?.isDropTarget ? 'border-t-2 border-t-accent' : ''} ${dragProps?.isDragging ? 'opacity-40' : ''}`}
+      className={`border-b border-border-light hover:bg-alt-bg/50 ${holding.excluded ? 'bg-accent/10' : ''} ${dragProps?.isDropTarget ? 'border-t-2 border-t-accent' : ''} ${dragProps?.isDragging ? 'opacity-40' : ''}`}
       draggable={dragReady}
       onDragStart={e => { dragProps?.onDragStart?.(e); }}
       onDragEnd={() => { setDragReady(false); dragProps?.onDragEnd?.(); }}
@@ -379,25 +442,11 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
         />
       </td>
       <td className="px-2 py-1">
-        <select
+        <StyleSelect
           value={holding.style}
-          onChange={e => updateHolding(accountId, holding.id, 'style', e.target.value)}
-          className="w-44 bg-dark-bg border border-border text-text-primary px-1 py-1 rounded text-xs focus:outline-none focus:border-accent"
-        >
-          <option value="">Select style...</option>
-          {STYLE_OPTIONS.map(s => (
-            <option key={s.style} value={s.style} className="bg-dark-bg">{displayName(s.style)}</option>
-          ))}
-          {Object.keys(customSecurities).length > 0 && (
-            <optgroup label="Custom Securities">
-              {Object.entries(customSecurities).map(([t, cs]) => (
-                <option key={`custom-${t}`} value={`Custom: ${t}`} className="bg-dark-bg">
-                  Custom: {t}{cs.name ? ` - ${cs.name}` : ''}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+          onChange={v => updateHolding(accountId, holding.id, 'style', v)}
+          customSecurities={customSecurities}
+        />
       </td>
       <td className="px-2 py-1">
         <NumericInput
@@ -489,52 +538,75 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
       <td className="px-2 py-1 text-sm text-right">{formatCurrency(pv)}</td>
       <td className="px-2 py-1 text-sm text-right">{formatPercent(pctOfAccount)}</td>
       <td className="px-2 py-1">
-        <div className="flex items-center gap-2.5">
-          {rowComplete && (
+        <div className="flex items-center gap-1">
+          {isCashRow ? <span className="w-[60px]" /> : (
             <button
+              onClick={() => updateHolding(accountId, holding.id, 'proposedChange', sellingAll ? 0 : -mv)}
+              disabled={!(mv > 0)}
+              aria-pressed={sellingAll}
+              title={sellingAll
+                ? 'The full value is proposed as a sell. Click to clear it.'
+                : `Propose selling the full ${formatCurrency(mv)}`}
+              className={`w-[60px] h-7 rounded border text-xs font-medium whitespace-nowrap transition-colors disabled:opacity-25 disabled:pointer-events-none ${
+                sellingAll
+                  ? 'border-negative bg-negative/20 text-negative'
+                  : 'border-steel-blue/40 text-steel-blue hover:border-negative/50 hover:bg-negative/15 hover:text-negative'
+              }`}
+            >
+              Sell all
+            </button>
+          )}
+          <RowButton
+            onClick={() => updateHolding(accountId, holding.id, 'excluded', !holding.excluded)}
+            pressed={!!holding.excluded}
+            tone={holding.excluded ? 'border-accent bg-accent/20 text-accent' : 'text-steel-blue hover:border-steel-blue/50 hover:bg-steel-blue/15'}
+            title={holding.excluded
+              ? 'Excluded from the allocation (Summary, chart, rebalancing). Still counted in this account and on Positions. Click to count it again.'
+              : 'Exclude from the allocation (Summary, chart, rebalancing). It stays in this account and on Positions.'}
+            icon={holding.excluded ? ICONS.eyeOff : ICONS.eye}
+          />
+          {rowComplete ? (
+            <RowButton
               onClick={handleSaveCustom}
-              className={`text-sm leading-none ${hasUnsavedCustom ? 'text-accent hover:text-accent' : 'text-accent/50 hover:text-accent'}`}
+              tone={`hover:border-accent/50 hover:bg-accent/15 ${hasUnsavedCustom ? 'text-accent' : 'text-accent/50 hover:text-accent'}`}
               title={hasUnsavedCustom
                 ? 'Save to custom securities'
                 : 'Convert to a custom security (edit its multi-asset allocations on the Assumptions tab)'}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-                <path d="M15.98 1.804a1 1 0 0 0-1.96 0l-.24 1.192a1 1 0 0 1-.784.784l-1.192.238a1 1 0 0 0 0 1.962l1.192.238a1 1 0 0 1 .784.785l.238 1.192a1 1 0 0 0 1.962 0l.238-1.192a1 1 0 0 1 .785-.785l1.192-.238a1 1 0 0 0 0-1.962l-1.192-.238a1 1 0 0 1-.785-.784l-.238-1.192ZM6.949 5.684a1 1 0 0 0-1.898 0l-.683 2.051a1 1 0 0 1-.633.633l-2.051.683a1 1 0 0 0 0 1.898l2.051.684a1 1 0 0 1 .633.632l.683 2.051a1 1 0 0 0 1.898 0l.683-2.051a1 1 0 0 1 .633-.633l2.051-.683a1 1 0 0 0 0-1.898l-2.051-.683a1 1 0 0 1-.633-.633L6.95 5.684ZM13.949 13.684a1 1 0 0 0-1.898 0l-.184.551a1 1 0 0 1-.632.633l-.551.183a1 1 0 0 0 0 1.898l.551.183a1 1 0 0 1 .633.633l.183.551a1 1 0 0 0 1.898 0l.184-.551a1 1 0 0 1 .632-.633l.551-.183a1 1 0 0 0 0-1.898l-.551-.184a1 1 0 0 1-.633-.632l-.183-.551Z" />
-              </svg>
-            </button>
-          )}
-          <div className="flex flex-col">
-            <button
-              onClick={() => moveHolding(accountId, holding.id, -1)}
-              disabled={isFirst}
-              className="text-steel-blue/70 hover:text-steel-blue text-xs leading-none disabled:opacity-20 disabled:cursor-default"
-              title="Move up"
-            >
-              &#9650;
-            </button>
-            <button
-              onClick={() => moveHolding(accountId, holding.id, 1)}
-              disabled={isLast}
-              className="text-steel-blue/70 hover:text-steel-blue text-xs leading-none disabled:opacity-20 disabled:cursor-default"
-              title="Move down"
-            >
-              &#9660;
-            </button>
-          </div>
-          <button
+              icon={ICONS.sparkle}
+            />
+          ) : <span className="w-7" />}
+          <RowButton
+            onClick={() => moveHolding(accountId, holding.id, -1)}
+            disabled={isFirst}
+            tone="text-steel-blue hover:border-steel-blue/50 hover:bg-steel-blue/15"
+            title="Move up"
+            icon={ICONS.up}
+          />
+          <RowButton
+            onClick={() => moveHolding(accountId, holding.id, 1)}
+            disabled={isLast}
+            tone="text-steel-blue hover:border-steel-blue/50 hover:bg-steel-blue/15"
+            title="Move down"
+            icon={ICONS.down}
+          />
+          <RowButton
             onClick={handleRemove}
-            className="text-negative/70 hover:text-negative text-lg leading-none"
+            tone="text-negative hover:border-negative/50 hover:bg-negative/15"
             title="Remove holding"
-          >
-            &times;
-          </button>
+            icon={ICONS.remove}
+          />
         </div>
       </td>
     </tr>
   );
 }
 
+// Rows drawn before the first paint; more than fit on a screen
+const FIRST_ROWS = 30;
+
 function AccountTab({ account }) {
+  // The rest of a large account follows right after, so switching feels instant
+  const rowCount = useDeferredValue(account.holdings.length, FIRST_ROWS);
   const { addHolding, renameAccount, removeAccount, accounts, toggleSweep, toggleManaged, sortHoldings, reorderHolding, setAccountTaxStatus, assumptions } = useAppContext();
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(account.name);
@@ -556,6 +628,7 @@ function AccountTab({ account }) {
   const accountTotal = getAccountTotal(account.holdings);
   const marketTotal = account.holdings.reduce((s, h) => s + getMarketValue(h), 0);
   const changeTotal = account.holdings.reduce((s, h) => s + (h.proposedChange || 0), 0);
+  const excludedTotal = getAccountTotal(account.holdings.filter(h => h.excluded));
   const isBalanced = Math.abs(changeTotal) < 0.005;
   const basisTotal = account.holdings.reduce((s, h) => s + (hasKnownBasis(h) ? h.costBasis : 0), 0);
   const gains = getGainSummary([account], assumptions.asOfDate);
@@ -676,7 +749,7 @@ function AccountTab({ account }) {
             </tr>
           </thead>
           <tbody>
-            {account.holdings.map((h, idx) => (
+            {account.holdings.slice(0, rowCount).map((h, idx) => (
               <HoldingRow
                 key={h.id}
                 holding={h}
@@ -742,6 +815,14 @@ function AccountTab({ account }) {
               <td className="px-2 py-2 text-right">100.0%</td>
               <td></td>
             </tr>
+            {excludedTotal !== 0 && (
+              <tr className="bg-dark-bg/60">
+                <td colSpan={HOLDING_COLS.length} className="px-2 py-1.5 text-xs text-steel-blue">
+                  <span className="text-text-primary/80 font-semibold">{formatCurrency(excludedTotal)}</span> is excluded from the allocation.
+                  It counts in this account, but not on the Summary.
+                </td>
+              </tr>
+            )}
             {(gains.sellCount > 0 || gains.sellsWithoutBasis > 0) && (
               <tr className="bg-dark-bg/60">
                 <td colSpan={HOLDING_COLS.length} className="px-2 py-1.5 text-xs text-steel-blue">

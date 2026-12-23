@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName, summarySections } from '../data/styleMapping';
-import { getSummaryData, getSectionTotal, getGainSummary, getClassificationGaps } from '../utils/calculations';
+import { getSummaryData, getSectionTotal, getGainSummary, getClassificationGaps, getExcludedNote } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
 import PieChartWidget from './PieChartWidget';
 import ColumnsPopover, { loadColumnState, saveColumnState } from './ColumnsPopover';
@@ -220,6 +220,10 @@ export default function SummaryPanel() {
             <p className="mt-2 text-xs text-steel-blue/70">
               The {displayName('Investment Grade', summaryView)} row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
             </p>
+          )}
+
+          {getExcludedNote(accounts) && (
+            <p className="mt-2 text-sm text-text-primary/70">{getExcludedNote(accounts)}</p>
           )}
 
           {getClassificationGaps(accounts, customSecurities).map(gap => (

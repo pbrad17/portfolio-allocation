@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { TICKER_DB } from './data/tickerDb';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './utils/nameSimilarity';
-import { findSessionHolding, classifyImported, correctStyle, repairPrivateNames } from './utils/sessionLookup';
+import { findSessionHolding, classifyImported, carryExclusions, correctStyle, repairPrivateNames } from './utils/sessionLookup';
 import { todayIso } from './utils/formatting';
 import { isUsdQuote } from './utils/priceStatus';
 import { isFetchableTicker } from './utils/expenses';
@@ -55,6 +55,11 @@ function createEmptyAccount(id, name) {
   };
 }
 
+// Lookups remembered from before names were cleaned up
+const cleanNames = resolved => Object.fromEntries(
+  Object.entries(resolved).map(([t, entry]) => [t, { ...entry, name: properName(entry.name, t) }])
+);
+
 const SWEEP_TICKER = '$$$$';
 
 // When "Sweep to cash" is on, the account's $$$$ row absorbs the negative of
@@ -86,7 +91,7 @@ export function AppProvider({ children }) {
   const [customSecurities, setCustomSecurities] = useState({});
   const [resolvedSecurities, setResolvedSecurities] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('bp-resolved-securities')) || {};
+      return cleanNames(JSON.parse(localStorage.getItem('bp-resolved-securities')) || {});
     } catch {
       return {};
     }
@@ -188,7 +193,7 @@ export function AppProvider({ children }) {
     const dbEntry = TICKER_DB[t];
     if (dbEntry) return { source: 'db', ...dbEntry };
 
-    if (resolved) return { source: 'resolved', ...resolved, name: properName(resolved.name, t) };
+    if (resolved) return { source: 'resolved', ...resolved };
 
     try {
       const resp = await fetch(`/api/lookup?symbols=${encodeURIComponent(t)}`);
@@ -510,14 +515,17 @@ export function AppProvider({ children }) {
   // Accounts tab first; mode 'add' appends, silently dropping untouched
   // empty placeholder accounts ("Account N" with no tickers) so a fresh
   // session doesn't keep an empty shell next to real imports.
-  // Both modes keep the advisor's name/style corrections from the session.
+  // Both modes keep the advisor's name/style corrections from the session, and
+  // replacing keeps what was excluded; returns the exclusions that were lost.
   const importAccounts = useCallback((files, mode) => {
     const known = {
       accounts: accountsRef.current,
       customSecurities: customRef.current,
       resolvedSecurities: resolvedRef.current,
     };
-    const imported = files.map(a => ({ ...a, holdings: a.holdings.map(h => classifyImported(h, known)) }));
+    const classified = files.map(a => ({ ...a, holdings: a.holdings.map(h => classifyImported(h, known)) }));
+    const { accounts: imported, lost } = mode === 'replace'
+      ? carryExclusions(classified, known.accounts) : { accounts: classified, lost: [] };
     setAccounts(prev => {
       const keep = mode === 'add'
         ? prev.filter(a => a.holdings.some(h => h.ticker) || !/^Account \d+$/.test(a.name))
@@ -554,6 +562,7 @@ export function AppProvider({ children }) {
         })));
       });
     }
+    return lost;
   }, [resolveTicker]);
 
   // Returns notes on anything put right, for the advisor to read
@@ -566,7 +575,7 @@ export function AppProvider({ children }) {
     setCustomSecurities(data.customSecurities || {});
     setQuoteStatus({});
     if (data.resolvedSecurities) {
-      setResolvedSecurities(prev => ({ ...prev, ...data.resolvedSecurities }));
+      setResolvedSecurities(prev => ({ ...prev, ...cleanNames(data.resolvedSecurities) }));
     }
     holdingIdCounter = 1;
     setAccounts(loaded.map(acct => withInferredTaxStatus({

@@ -18,6 +18,30 @@ export function getAccountTotal(holdings) {
 }
 
 // ---------------------------------------------------------------------------
+// Excluded holdings
+//
+// A holding the advisor set aside (`excluded`: money earmarked for something
+// else) stays in its account and on Positions, but is left out of everything
+// measured against the target allocation. Whatever leaves it out says so.
+// ---------------------------------------------------------------------------
+
+/** The accounts as the allocation sees them: without excluded holdings. */
+export function allocationAccounts(accounts) {
+  return accounts.map(a => (a.holdings.some(h => h.excluded)
+    ? { ...a, holdings: a.holdings.filter(h => !h.excluded) } : a));
+}
+
+/** One sentence naming what is left out, or null. `matters` can narrow it. */
+export function getExcludedNote(accounts, matters = () => true) {
+  const out = accounts.flatMap(a => a.holdings
+    .filter(h => h.excluded && matters(h) && Math.abs(getPostValue(h)) >= 0.005)
+    .map(h => ({ value: getPostValue(h), text: `${h.ticker || h.securityName || 'Unnamed holding'} in ${a.name} (${formatCurrency(getPostValue(h))})` })));
+  if (out.length === 0) return null;
+  const total = out.length > 1 ? ` (${formatCurrency(out.reduce((s, e) => s + e.value, 0))} in total)` : '';
+  return `Set aside and not counted in this allocation${total}: ${out.map(e => e.text).join(', ')}.`;
+}
+
+// ---------------------------------------------------------------------------
 // Cost basis / capital gains
 //
 // costBasis is the TOTAL dollar basis for the position (not per share) and is
@@ -187,7 +211,7 @@ function getCategoryTotals(accounts, customSecurities, view) {
 export function getClassificationGaps(accounts, customSecurities = {}) {
   const unstyled = { names: new Set(), value: 0 };
   const customValues = {};
-  for (const h of accounts.flatMap(a => a.holdings)) {
+  for (const h of allocationAccounts(accounts).flatMap(a => a.holdings)) {
     const value = getPostValue(h);
     if (Math.abs(value) < 0.005) continue;
     const custom = h.style?.startsWith('Custom: ') ? h.style.slice(8) : null;
@@ -216,7 +240,8 @@ export function getClassificationGaps(accounts, customSecurities = {}) {
 // Portfolio columns / targets / reallocation are computed on the managed
 // basis (accounts where managed !== false); Overall columns include every
 // account. `total` keeps its old meaning (managed total) for compatibility.
-export function getSummaryData(accounts, targetProfile, customSecurities = {}, view = 'condensed') {
+export function getSummaryData(allAccounts, targetProfile, customSecurities = {}, view = 'condensed') {
+  const accounts = allocationAccounts(allAccounts);
   const managedAccounts = accounts.filter(a => a.managed !== false);
   const total = getPortfolioTotal(managedAccounts);
   const overallTotal = getPortfolioTotal(accounts);
@@ -327,6 +352,9 @@ export function getSectionTotal(rows, categories) {
 const EQUITY_CATEGORIES = new Set([...SUMMARY_SECTIONS.Equities, ...Object.keys(VALUE_SLEEVES)]);
 const BOXED_CATEGORIES = new Set(['Domestic', 'Foreign']);
 
+/** Could this holding belong on the capitalization page? */
+export const isEquityHolding = h => !!h.style?.startsWith('Custom: ') || EQUITY_CATEGORIES.has(STYLE_TO_CATEGORY[h.style]);
+
 function getEquityCoverage(accounts, customSecurities, styledCurrent, styledPost) {
   const buckets = new Map();
   const add = (category, current, post) => {
@@ -379,7 +407,8 @@ function getEquityCoverage(accounts, customSecurities, styledCurrent, styledPost
   };
 }
 
-export function getCapitalizationData(accounts, targetProfile, customSecurities = {}) {
+export function getCapitalizationData(allAccounts, targetProfile, customSecurities = {}) {
+  const accounts = allocationAccounts(allAccounts);
   const total = getPortfolioTotal(accounts);
 
   const domesticPrefix = 'Domestic';

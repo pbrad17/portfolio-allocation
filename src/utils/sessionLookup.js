@@ -96,6 +96,33 @@ export function classifyImported(row, { accounts, customSecurities, resolvedSecu
 }
 
 /**
+ * A fresh custodian file knows nothing of what the advisor excluded from the
+ * allocation, so replacing the accounts keeps it: same account name, same
+ * security. `lost` lists the exclusions that found no match.
+ */
+export function carryExclusions(imported, previous) {
+  const clean = text => (text || '').trim().toUpperCase();
+  const keyOf = (account, h) => {
+    const t = clean(h.ticker);
+    return JSON.stringify([clean(account.name), t, t && t !== NO_SYMBOL ? '' : clean(h.securityName)]);
+  };
+  const lost = new Map(previous.flatMap(a => a.holdings
+    .filter(h => h.excluded && (h.ticker || h.securityName))
+    .map(h => [keyOf(a, h), `${h.ticker || h.securityName} in ${a.name}`])));
+  const excluded = new Set(lost.keys());
+  const accounts = imported.map(a => ({
+    ...a,
+    holdings: a.holdings.map(h => {
+      const key = keyOf(a, h);
+      if (!excluded.has(key)) return h;
+      lost.delete(key);
+      return { ...h, excluded: true };
+    }),
+  }));
+  return { accounts, lost: [...lost.values()] };
+}
+
+/**
  * Before 2026-12-22 an import gave every "NO NUMBER" holding the name of the
  * first one in the session, and files saved then still carry it. The price is
  * the only clue left: an exact match with one other private investment names

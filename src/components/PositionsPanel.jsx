@@ -252,6 +252,11 @@ export default function PositionsPanel() {
                     {p.isManagedAccount && (
                       <span className="ml-1.5 text-[10px] text-steel-blue" title="Separately managed account: one row standing for many securities">managed account</span>
                     )}
+                    {p.excludedValue !== 0 && (
+                      <span className="ml-1.5 text-[10px] text-steel-blue" title={`${formatCurrency(p.excludedValue)} is excluded from the allocation on the Summary`}>
+                        {p.excludedValue === p.postValue ? 'not in allocation' : 'partly not in allocation'}
+                      </span>
+                    )}
                     {p.styleConflict && (
                       <ConflictChip
                         label="style"
@@ -332,6 +337,9 @@ export default function PositionsPanel() {
                                 {!lot.managed && (
                                   <span className="ml-1 text-text-primary/40" title="Not managed — excluded from the Summary's Portfolio columns">(unmanaged)</span>
                                 )}
+                                {lot.excluded && (
+                                  <span className="ml-1 text-steel-blue" title="Excluded from the allocation on the Accounts tab">(not in allocation)</span>
+                                )}
                               </td>
                               <td className="px-2 py-1 text-text-primary/70">{lot.taxLabel}</td>
                               <td className="px-2 py-1 text-right">{formatQuantity(lot.quantity)}</td>
@@ -387,6 +395,11 @@ export default function PositionsPanel() {
           % Hhld is a share of post-trade household value ({formatCurrency(data.total)}), every account included.
           The Summary tab&apos;s Portfolio columns use the managed basis ({formatCurrency(data.managedTotal)}).
         </p>
+        {data.excludedValue !== 0 && (
+          <p className="text-text-primary/70">
+            The household value includes {formatCurrency(data.excludedValue)} you excluded from the allocation, which the Summary does not count.
+          </p>
+        )}
         {positionsWithoutBasis > 0 && (
           <p>
             No cost basis on {positionsWithoutBasis} of {data.securityCount} securities — those show an

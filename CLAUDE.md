@@ -196,6 +196,10 @@ changes box sizes, which is what keeps the PDF out of scope.
   TICKER_DB or the word REIT in the name, because old files store the old style);
   real estate SERVICES companies (CBRE, CSGP) stay in their style box. Funds
   Morningstar calls Short-Term Bond / Short Government are Short Duration Bonds.
+- `src/utils/pdfColumns.js` — `fitColumns` sizes the PDF Securities and Positions
+  columns from their real contents and gives the spare room to the name, so a
+  security stays on one line. A name slightly too long shrinks (never below 85%);
+  a longer one wraps. Never cut a name.
 - `src/utils/properName.js` — all-caps custodian names get normal capitalization
   on import and session load; each word is spelled as in TICKER_DB. A name with
   any small letter is left alone, except that Yahoo's "The Charles Schwab Family
@@ -230,6 +234,16 @@ changes box sizes, which is what keeps the PDF out of scope.
 - The app says "International"; the STORED style and category stay "Foreign"
   (saved sessions and caches depend on it). Show styles through `displayName`,
   read our own exports back through `canonicalStyle`.
+- A holding can be EXCLUDED from the allocation (`excluded: true`, the eye button on
+  the Accounts tab) without being deleted. `allocationAccounts` (calculations.js)
+  drops it from the Summary, targets, Capitalization, rebalancing bands and
+  Positions' managed total. It still counts in its account, the household total,
+  Trades, concentration, wash sales and income. Every page it is missing from
+  says so through `getExcludedNote`. A Replace import keeps the mark when the
+  account name and ticker match (`carryExclusions`), and names any it could not.
+- Accounts rows are kept light so a 120+ holding account opens fast: `StyleSelect`
+  builds its list only on hover or focus (e2e tests must `page.focus(STYLE(n))`
+  before `selectOption`), and rows past `FIRST_ROWS` render deferred.
 - Session JSON is v1.5 (v1.5 added per-account taxStatus); keep `loadSession` backward-compatible.
 
 ## Client-data constraint (BINDING)

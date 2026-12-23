@@ -36,6 +36,7 @@ test('replacing with a fresh export keeps a corrected style', async ({ page }) =
   await boot(page);
   await page.click('nav button:has-text("Accounts")');
   await enterTicker(page, TICKER(1), 'VTI');
+  await page.focus(STYLE(1)); // the list is built on use
   await page.selectOption(STYLE(1), 'Real Estate');
   await dropFiles(page, [file(SAC)]);
   await page.click('button:has-text("Replace all accounts")');

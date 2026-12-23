@@ -116,6 +116,7 @@ export function getHouseholdPositions(accounts, options = {}) {
   let total = 0;            // post-trade, every account (the % denominator)
   let currentTotal = 0;
   let managedTotal = 0;
+  let excludedValue = 0;    // counted here, but not in the Summary
   let unidentifiedValue = 0;
   let unidentifiedCount = 0;
   let placeholderCount = 0; // the empty row every new account starts with
@@ -130,6 +131,8 @@ export function getHouseholdPositions(accounts, options = {}) {
       const currentValue = getMarketValue(h);
       const postValue = getPostValue(h);
       const proposedChange = h.proposedChange || 0;
+      if (h.excluded) excludedValue += postValue;
+      else if (managed) managedTotal += postValue;
 
       const id = identify(h);
       if (!id) {
@@ -143,14 +146,12 @@ export function getHouseholdPositions(accounts, options = {}) {
           unidentifiedValue += postValue;
           total += postValue;
           currentTotal += currentValue;
-          if (managed) managedTotal += postValue;
         }
         continue;
       }
 
       total += postValue;
       currentTotal += currentValue;
-      if (managed) managedTotal += postValue;
 
       let pos = byKey.get(id.key);
       if (!pos) {
@@ -171,6 +172,7 @@ export function getHouseholdPositions(accounts, options = {}) {
           shelteredValue: 0,
           taxableValue: 0,
           unmanagedValue: 0,
+          excludedValue: 0,
           lots: [],
         };
         byKey.set(id.key, pos);
@@ -184,6 +186,7 @@ export function getHouseholdPositions(accounts, options = {}) {
       if (sheltered) pos.shelteredValue += postValue;
       else pos.taxableValue += postValue;
       if (!managed) pos.unmanagedValue += postValue;
+      if (h.excluded) pos.excludedValue += postValue;
 
       const unrealized = getUnrealizedGain(h);
       if (unrealized != null) {
@@ -199,6 +202,7 @@ export function getHouseholdPositions(accounts, options = {}) {
         taxLabel,
         sheltered,
         managed,
+        excluded: !!h.excluded,
         style: h.style || '',
         securityName: h.securityName || '',
         quantity: h.quantity || 0,
@@ -267,6 +271,7 @@ export function getHouseholdPositions(accounts, options = {}) {
     total,
     currentTotal,
     managedTotal,
+    excludedValue,
     securityCount: positions.length,
     multiAccountCount: positions.filter(p => p.accountCount > 1).length,
     conflictCount: positions.filter(p => p.hasConflict).length,

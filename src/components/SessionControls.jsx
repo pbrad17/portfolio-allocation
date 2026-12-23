@@ -93,6 +93,8 @@ export default function SessionControls() {
           costBasis: h.costBasis || 0,
           acquiredDate: h.acquiredDate || '',
           proposedChange: h.proposedChange,
+          // Left out of the allocation by the advisor; absent means counted
+          ...(h.excluded ? { excluded: true } : {}),
         })),
       })),
     };
@@ -343,7 +345,10 @@ export default function SessionControls() {
   const resolvePendingImport = (mode) => {
     if (!pendingImport) return;
     if (mode !== 'cancel') {
-      importAccounts(pendingImport.accounts, mode);
+      const lost = importAccounts(pendingImport.accounts, mode);
+      if (lost.length > 0) {
+        alert(`These were excluded from the allocation, but the new file does not have them under the same account name: ${lost.join(', ')}. If you still hold them, exclude them again on the Accounts tab.`);
+      }
       // Imported prices come from a file — refresh live quotes immediately
       setTimeout(() => refreshPrices(), 50);
     }

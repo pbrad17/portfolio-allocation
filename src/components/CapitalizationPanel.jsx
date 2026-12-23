@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName } from '../data/styleMapping';
-import { getCapitalizationData } from '../utils/calculations';
+import { getCapitalizationData, getExcludedNote, isEquityHolding } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
 import ColumnsPopover, { loadColumnState, saveColumnState } from './ColumnsPopover';
 
@@ -225,6 +225,9 @@ export default function CapitalizationPanel() {
       <CapTable title="Combined Equity" section={combined} showZeroRows={showZeroRows} columns={visibleColumns} />
 
       <CoverageNote coverage={coverage} view={summaryView} />
+      {getExcludedNote(scopedAccounts, isEquityHolding) && (
+        <p className="mt-2 text-xs text-text-primary/70">{getExcludedNote(scopedAccounts, isEquityHolding)}</p>
+      )}
     </div>
   );
 }

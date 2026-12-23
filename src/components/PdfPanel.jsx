@@ -8,12 +8,14 @@ import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName, summarySections } from '../data/styleMapping';
 import {
   getSummaryData, getSectionTotal, getCapitalizationData, getClassificationGaps,
+  getExcludedNote, isEquityHolding,
   getAccountTotal, getMarketValue, getPostValue,
   hasKnownBasis, getUnrealizedGain, getRealizedGain, getGainSummary,
 } from '../utils/calculations';
 import { getHouseholdPositions, sortPositions } from '../utils/householdPositions';
 import { readPositionsView } from '../utils/positionsView';
 import { contentBounds, fitChart } from '../utils/pdfChart';
+import { fitColumns } from '../utils/pdfColumns';
 import { formatCurrency, formatPercent, formatPrice, formatQuantity, formatDate, formatDateFile } from '../utils/formatting';
 import { computeExpenseData, readExpenseCache } from '../utils/expenses';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
@@ -59,7 +61,7 @@ const stylesCache = {
 };
 
 const ALL_SUM_COLS = [
-  { key: 'category', label: 'Category', width: 22, align: 'left', toggleable: false },
+  { key: 'category', label: 'Category', width: 30, align: 'left', toggleable: false },
   { key: 'portfolioDollar', label: 'Portfolio $', width: 16, align: 'right', toggleable: true },
   { key: 'portfolioPct', label: 'Portfolio %', width: 14, align: 'right', toggleable: true },
   { key: 'overallDollar', label: 'Overall $', width: 16, align: 'right', toggleable: true },
@@ -128,8 +130,8 @@ function getVisibleSumCols(includeSummaryColumns, summaryColOrder) {
 
 const ALL_HOLD_COLS = [
   { key: 'ticker', label: 'Ticker', width: 8, align: 'left', toggleable: true },
-  { key: 'security', label: 'Security', width: 18, align: 'left', toggleable: false },
-  { key: 'style', label: 'Style', width: 16, align: 'left', toggleable: false },
+  { key: 'security', label: 'Security', width: 18, align: 'left', text: true, toggleable: false },
+  { key: 'style', label: 'Style', width: 16, align: 'left', text: true, toggleable: false },
   { key: 'qty', label: 'Qty', width: 8, align: 'right', toggleable: true },
   { key: 'price', label: 'Price', width: 8, align: 'right', toggleable: true },
   { key: 'mktValue', label: 'Mkt Value', width: 12, align: 'right', toggleable: false },
@@ -146,8 +148,8 @@ const ALL_HOLD_COLS = [
 // page's, so one switch (gains above all) covers both.
 const ALL_POS_COLS = [
   { key: 'ticker', toggle: 'ticker', label: 'Ticker', width: 9, align: 'left' },
-  { key: 'name', label: 'Security', width: 20, align: 'left' },
-  { key: 'category', label: 'Asset Class', width: 15, align: 'left' },
+  { key: 'name', label: 'Security', width: 20, align: 'left', text: true },
+  { key: 'category', label: 'Asset Class', width: 15, align: 'left', text: true },
   { key: 'accounts', label: 'Accts', width: 5, align: 'right' },
   { key: 'qty', toggle: 'qty', label: 'Qty', width: 10, align: 'right' },
   { key: 'price', toggle: 'price', label: 'Price', width: 8, align: 'right' },
@@ -156,16 +158,19 @@ const ALL_POS_COLS = [
   { key: 'postValue', toggle: 'postValue', label: 'Post Value', width: 11, align: 'right' },
   { key: 'unrealized', toggle: 'unrealized', label: 'Unrl. G/L', width: 11, align: 'right' },
   { key: 'pct', label: '% Hhld', width: 7, align: 'right' },
-  { key: 'location', label: 'Location', width: 10, align: 'left' },
+  { key: 'location', label: 'Location', width: 10, align: 'left', min: 44 },
 ];
 
 function getVisibleCols(includeColumns, columns = ALL_HOLD_COLS) {
-  const visible = columns === ALL_POS_COLS
+  return columns === ALL_POS_COLS
     ? columns.filter(c => !c.toggle || includeColumns[c.toggle])
     : columns.filter(c => !c.toggleable || includeColumns[c.key]);
-  const totalW = visible.reduce((s, c) => s + c.width, 0);
-  return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
+
+// The text of every cell, for fitColumns to measure
+const cellTexts = (cols, getters, ...args) => Object.fromEntries(
+  cols.map(c => [c.key, getters[c.key]?.(...args) ?? ''])
+);
 
 // Adaptive type size for the securities table: every column keeps breathing
 // room as more columns are enabled, instead of the text crowding together.
@@ -208,6 +213,9 @@ function getVisibleCapCols(includeCapColumns) {
 }
 
 function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, summaryView, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty, positions }) {
+  const excludedNote = getExcludedNote(accounts);
+  const excludedEquityNote = getExcludedNote(accounts.filter(a => a.managed !== false), isEquityHolding);
+  const summaryNotes = [...classificationGaps, excludedNote].filter(Boolean);
   const c = PALETTES[theme] || PALETTES.light;
   const s = stylesCache[theme] || stylesCache.light;
   // Sub-rows (e.g. Municipal Bonds under Investment Grade) are already
@@ -373,12 +381,10 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     const TABLE_HEADER_H = 16.5;
     const SECTION_H = 49.2;          // section title + section total row
     const ROW_H = 14.9;
-    // Model-view names of 28+ characters wrap to a second line
-    const WRAPPED_H = renderedRows.filter(r => r.label.length >= 28).length * 9;
     const GRAND_TOTAL_H = 18;
     const ROLLUP_NOTE_H = hasRollupRows ? 14 : 0;
-    const GAP_NOTES_H = classificationGaps.length * 22; // room for two lines each
-    const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRows.length * ROW_H + WRAPPED_H + GRAND_TOTAL_H + ROLLUP_NOTE_H + GAP_NOTES_H;
+    const GAP_NOTES_H = summaryNotes.reduce((h, note) => h + 4 + 9 * Math.max(2, Math.ceil(note.length / 150)), 0);
+    const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRows.length * ROW_H + GRAND_TOTAL_H + ROLLUP_NOTE_H + GAP_NOTES_H;
     const available = PAGE_USABLE - estUsed - 24; // chart margins + safety
 
     return (
@@ -413,7 +419,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
           </Text>
         )}
 
-        {classificationGaps.map(gap => (
+        {summaryNotes.map(gap => (
           <Text key={gap} style={{ fontSize: 6.5, color: c.steelBlue, marginTop: 4, paddingHorizontal: 4 }}>{gap}</Text>
         ))}
 
@@ -444,14 +450,15 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
               capData.coverage.excluded.map(e => `${displayName(e.category, summaryView)} ${formatCurrency(e.post)}`).join(', ') +
               `. These appear on the Summary page.`
             : 'Percentages are shares of style-boxed equity (the Domestic and International size / value-growth grid).'}
+          {excludedEquityNote ? ` ${excludedEquityNote}` : ''}
         </Text>
       </Page>
     );
   }
 
   function renderSecuritiesPages() {
-    const visCols = getVisibleCols(includeColumns);
-    const fs = holdingsFontSize(visCols.length);
+    const shownCols = getVisibleCols(includeColumns);
+    const fs = holdingsFontSize(shownCols.length);
     const gainColsOn = includeColumns.costBasis || includeColumns.unrealized || includeColumns.realized;
     const valGetters = {
       ticker: (h) => h.ticker,
@@ -493,6 +500,10 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
       ...accounts.filter(a => a.managed !== false),
       ...accounts.filter(a => a.managed === false),
     ];
+    // One set of widths for every account page
+    const { columns: visCols, fontSize } = fitColumns(shownCols, orderedAccounts.flatMap(a => a.holdings
+      .filter(h => h.ticker)
+      .map(h => cellTexts(shownCols, valGetters, h, getAccountTotal(a.holdings), isSheltered(a)))), { fontSize: fs });
     return orderedAccounts.filter(a => a.holdings.some(h => h.ticker)).map(acct => {
       const acctTotal = getAccountTotal(acct.holdings);
       const unmanaged = acct.managed === false;
@@ -538,12 +549,17 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
             // security names previously split across page boundaries
             <View key={h.id || i} style={[s.row, i % 2 === 0 ? s.rowEven : s.rowAlt]} wrap={false}>
               {visCols.map(col => (
-                <Text key={col.key} style={[s.cell, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align), gainColor(h, col.key, sheltered)]}>
+                <Text key={col.key} style={[s.cell, { fontSize: fontSize(col, valGetters[col.key](h, acctTotal, sheltered)), width: col.width, textAlign: col.align }, cellGutter(col.align), gainColor(h, col.key, sheltered)]}>
                   {valGetters[col.key](h, acctTotal, sheltered)}
                 </Text>
               ))}
             </View>
           ))}
+          {getExcludedNote([acct]) && (
+            <Text style={{ fontSize: 7, color: c.steelBlue, marginTop: 6, paddingHorizontal: 4 }}>
+              This account's total includes money set aside and not counted in the allocation: {acct.holdings.filter(h => h.excluded).map(h => `${h.ticker || h.securityName} (${formatCurrency(getPostValue(h))})`).join(', ')}.
+            </Text>
+          )}
           {showGainsLine && (
             <View style={{ marginTop: 6, paddingHorizontal: 4 }} wrap={false}>
               {gains.positionsWithBasis > 0 && (
@@ -591,8 +607,8 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
   function renderPositionsPages() {
     const { largest } = positions;
     const lotCount = positions.positions.reduce((n, p) => n + p.lotCount, 0);
-    const cols = getVisibleCols(includeColumns, ALL_POS_COLS);
-    const fs = holdingsFontSize(cols.length);
+    const shownCols = getVisibleCols(includeColumns, ALL_POS_COLS);
+    const fs = holdingsFontSize(shownCols.length);
     const taxColors = { taxable: c.steelBlue, deferred: c.accent, free: c.positive };
     const valGetters = {
       ticker: p => p.ticker,
@@ -622,7 +638,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
       }
       const color = col.key === 'unrealized' ? diffColor(p.unrealizedGain) : undefined;
       return (
-        <Text key={col.key} style={[s.cell, { fontSize: fs, textAlign: col.align }, ...box, color ? { color } : {}]}>
+        <Text key={col.key} style={[s.cell, { fontSize: fontSize(col, valGetters[col.key](p)), textAlign: col.align }, ...box, color ? { color } : {}]}>
           {valGetters[col.key](p)}
         </Text>
       );
@@ -634,6 +650,9 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
       postValue: formatCurrency(positions.total),
       pct: formatPercent(positions.total > 0 ? 1 : 0),
     };
+    const { columns: cols, fontSize } = fitColumns(
+      shownCols, positions.positions.map(p => cellTexts(shownCols, valGetters, p)), { fontSize: fs, totals }
+    );
     const showsGains = includeColumns.unrealized;
     const footNotes = [
       showsGains && positions.positions.some(p => p.lotsWithBasis > 0 && !p.basisComplete)
@@ -642,6 +661,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
         && 'A dash means no cost basis is on file.',
       positions.unidentified.count > 0
         && `The total includes ${formatCurrency(positions.unidentified.value)} in ${positions.unidentified.count} holding${positions.unidentified.count === 1 ? '' : 's'} with no symbol or name, not listed above.`,
+      excludedNote && excludedNote.replace('not counted in this allocation', 'not counted in the allocation, but included above'),
     ].filter(Boolean);
     return (
       <Page size="LETTER" style={s.page} key="positions">
