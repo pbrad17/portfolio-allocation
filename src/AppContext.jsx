@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { TICKER_DB } from './data/tickerDb';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './utils/nameSimilarity';
-import { findSessionHolding, classifyImported, carryExclusions, correctStyle, repairPrivateNames } from './utils/sessionLookup';
+import { findSessionHolding, classifyImported, carryExclusions, correctStyle, refreshLookup, repairPrivateNames } from './utils/sessionLookup';
 import { todayIso } from './utils/formatting';
 import { keepFullSell, mergeHoldings } from './utils/updateAccounts';
 import { isUsdQuote } from './utils/priceStatus';
@@ -56,9 +56,9 @@ function createEmptyAccount(id, name) {
   };
 }
 
-// Lookups remembered from before names were cleaned up
-const cleanNames = resolved => Object.fromEntries(
-  Object.entries(resolved).map(([t, entry]) => [t, { ...entry, name: properName(entry.name, t) }])
+// Lookups remembered from before
+const refreshLookups = resolved => Object.fromEntries(
+  Object.entries(resolved).map(([t, entry]) => [t, refreshLookup(t, entry)])
 );
 
 const SWEEP_TICKER = '$$$$';
@@ -92,11 +92,13 @@ export function AppProvider({ children }) {
   const [customSecurities, setCustomSecurities] = useState({});
   const [resolvedSecurities, setResolvedSecurities] = useState(() => {
     try {
-      return cleanNames(JSON.parse(localStorage.getItem('bp-resolved-securities')) || {});
+      return refreshLookups(JSON.parse(localStorage.getItem('bp-resolved-securities')) || {});
     } catch {
       return {};
     }
   });
+  // The advisor chose to keep this client's stock styles as they are
+  const [stylesKept, setStylesKept] = useState(false);
   const [activeTab, setActiveTab] = useState('assumptions');
   const [showZeroRows, setShowZeroRows] = useState(false);
   // 'model' (value as its own asset class) | 'condensed' - see summarySections
@@ -399,6 +401,14 @@ export function AppProvider({ children }) {
     })));
   }, []);
 
+  const updateStockStyles = useCallback((outdated) => {
+    const current = Object.fromEntries(outdated.map(o => [o.ticker, o.to]));
+    setAccounts(prev => prev.map(a => ({
+      ...a,
+      holdings: a.holdings.map(h => (current[h.ticker] && h.style?.startsWith('Domestic') ? { ...h, style: current[h.ticker] } : h)),
+    })));
+  }, []);
+
   const addHolding = useCallback((accountId, atTop = false) => {
     setAccounts(prev =>
       prev.map(a => {
@@ -591,13 +601,14 @@ export function AppProvider({ children }) {
   const loadSession = useCallback((data) => {
     const { accounts: loaded, notes } = repairPrivateNames(data.accounts);
     setSessionEpoch(n => n + 1);
+    setStylesKept(false);
     // Start from blank, never from the previous client: old files lack fields.
     // Quotes start over too, since the file brings its own prices.
     setAssumptions({ ...defaultAssumptions(), ...data.assumptions });
     setCustomSecurities(data.customSecurities || {});
     setQuoteStatus({});
     if (data.resolvedSecurities) {
-      setResolvedSecurities(prev => ({ ...prev, ...cleanNames(data.resolvedSecurities) }));
+      setResolvedSecurities(prev => ({ ...prev, ...refreshLookups(data.resolvedSecurities) }));
     }
     holdingIdCounter = 1;
     setAccounts(loaded.map(acct => withInferredTaxStatus({
@@ -777,6 +788,7 @@ export function AppProvider({ children }) {
     theme, toggleTheme,
     addAccount, removeAccount, renameAccount, moveAccount, reorderAccount,
     setAccountTaxStatus,
+    updateStockStyles, stylesKept, setStylesKept,
     updateHolding, setProposedChanges, addHolding, removeHolding, moveHolding, reorderHolding, toggleSweep,
     toggleManaged, sortHoldings,
     loadSession, importAccounts, sessionEpoch,

@@ -1,5 +1,6 @@
 import { matchCategory, isEmergingCountry, classifyFundByName } from '../src/data/categoryMap.js';
-import { yahooSymbol } from '../src/utils/ticker.js';
+import { STOCK_STYLES } from '../src/data/stockStyles.js';
+import { canonicalTicker, yahooSymbol } from '../src/utils/ticker.js';
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -108,6 +109,9 @@ export function classifyEquity(meta, summary) {
   if (/^REIT\b/.test(profile.industry || '')) {
     return { style: 'Real Estate', category: profile.industry, country, confidence: 'high' };
   }
+
+  const current = STOCK_STYLES[canonicalTicker(meta.symbol || '')];
+  if (current) return { style: current, category: profile.sector || null, country, confidence: 'high' };
 
   // Missing country + USD trading currency → assume Domestic (review
   // confidence surfaces it as unverified). Yahoo intermittently omits

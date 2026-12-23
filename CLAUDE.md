@@ -53,6 +53,12 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   double-counting).
 - `src/data/tickerDb.js` — ~900 static entries (name/style/snapshot price).
   Prices there are PLACEHOLDERS ONLY; live quotes overwrite immediately.
+- `src/data/stockStyles.js` — GENERATED, never hand-edit: today's Morningstar style box for ~2,000
+  U.S. stocks, read from the holdings of five iShares funds that track Morningstar's style
+  indexes. It replaces the typed U.S. styles in TICKER_DB (except KO) and comes before the
+  price-ratio guess in `api/lookup.js`. Styles drift: run `npm run update-styles` every few
+  months. Stocks outside those funds keep their typed or guessed style. `StyleCheck` on the
+  Accounts tab lists held stocks whose saved style differs; nothing changes until he clicks.
 - `src/data/categoryMap.js` — Morningstar category → style, plus regex and
   fund-name fallback classifiers. `src/utils/nameSimilarity.js` powers the
   name-drift audit.
@@ -92,7 +98,8 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   EVERY slice has a label (advisor preferences 2026-12-22); under 3% the
   percentage sits on the name's own line. `layoutPie` turns the pie back from 12
   o'clock only as far as it takes to keep the label lines short, and makes the
-  chart taller when one side is too full, so none is cut. NOTE: `PieChartWidget` is always
+  chart taller when one side is too full, so none is cut. On screen the pie is larger and the
+  blank margins are cropped (`contentBox`); the PDF copy keeps its own size. NOTE: `PieChartWidget` is always
   mounted (hidden) for PDF capture, so a throw in it blanks the whole app.
 - `src/utils/importTable.js` — shared import core (header located under
   custodian preambles, column synonyms, Schwab/Fidelity quirks, TICKER_DB
@@ -202,8 +209,8 @@ adds it last) and "Clear Trades" (this account only; confirms, then becomes
   is a standalone 0%-target sleeve; TIPS is 0 for 95/5→70/30 per the model).
 - Midstream Energy is for pipeline partnerships (Morningstar "Energy Limited
   Partnership"); general energy funds are sector equity like any other sector.
-- KO is Large Blend per Morningstar, fixed in TICKER_DB, which is read before the
-  live heuristic (whose thresholds are unchanged and still call it Growth).
+- KO stays Large Core (stored Large Blend) by the 2026-12-22 decision, although the fund data now
+  puts it in Large Value. PayPal is Mid Value on Morningstar's own page (checked 2026-12-22).
 - Cost basis 0/blank = UNKNOWN → render em-dash, never a fake $0 gain.
   'average cost basis' (per-share) must NEVER map to costBasis (total).
 - Per-account `taxStatus` ('taxable' | 'deferred' | 'free', `data/accountTax.js`,
@@ -263,7 +270,9 @@ adds it last) and "Clear Trades" (this account only; confirms, then becomes
   Reallocation $. On screen the pie shrinks (to 440px) before it drops below the table.
 - The app says "International"; the STORED style and category stay "Foreign"
   (saved sessions and caches depend on it). Show styles through `displayName`,
-  read our own exports back through `canonicalStyle`.
+  read our own exports back through `canonicalStyle`. Same idea for "U.S." (stored
+  "Domestic") and "Core" (stored "Blend", also shown for funds): the Accounts dropdown lists
+  "U.S. Large Core" and so on, grouped by the grid's asset classes (`STYLE_GROUPS`).
 - A holding can be EXCLUDED from the allocation (`excluded: true`, the eye button on
   the Accounts tab) without being deleted. `allocationAccounts` (calculations.js)
   drops it from the Summary, targets, Capitalization, rebalancing bands and
@@ -317,6 +326,10 @@ not built goes here, and comes off when it ships or he drops it.
   browser, never on a server.
 
 **Suggested by Claude, never answered**
+- Coca-Cola: keep Large Core, or follow the data to Large Value.
+- World stock funds (ACWI, VT, VTWAX) are stored as U.S. Large Core though they hold foreign
+  stocks; better as Custom Securities with a U.S./International split.
+- Built-in tickers that no longer trade (BK, DFS, FI, JNPR, K, WBA and others): remove or rename.
 - Suggested trades: turn the drift figures into proposed trades he can accept or edit.
 - Wash-sale warnings on the Trades tab (today only on Analysis).
 - Faster opening: load the PDF code only when it is needed (main bundle is 2.1 MB).
@@ -335,5 +348,5 @@ not built goes here, and comes off when it ships or he drops it.
 - Update from a real Schwab export that still shows its account number: where Schwab
   puts the number is unknown.
 - In the Norman save: name the 18-unit "Unidentified Private Investment" in Jay's
-  Rollover IRA; check KO is Large Blend; VTWNX, if still held, should be a Custom
+  Rollover IRA; VTWNX, if still held, should be a Custom
   Security.

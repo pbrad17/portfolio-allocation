@@ -227,7 +227,7 @@ function getVisibleCapCols(includeCapColumns) {
   return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
 
-function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, summaryView, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty, positions }) {
+function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty, positions }) {
   const excludedNote = getExcludedNote(accounts);
   const excludedEquityNote = getExcludedNote(accounts.filter(a => a.managed !== false), isEquityHolding);
   const summaryNotes = [...classificationGaps, excludedNote].filter(Boolean);
@@ -432,7 +432,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
 
         {hasRollupRows && (
           <Text style={{ fontSize: 6.5, color: c.steelBlue, marginTop: 4, paddingHorizontal: 4 }}>
-            The {displayName('Investment Grade', summaryView)} row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
+            The {displayName('Investment Grade')} row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
           </Text>
         )}
 
@@ -452,7 +452,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
           <Text style={[s.title, { fontSize: 14 }]}>Equity Capitalization Breakdown</Text>
           <Text style={s.subtitle}>{assumptions.clientName} | {formatDate(assumptions.asOfDate)}</Text>
         </View>
-        {renderCapSection('Domestic Equity', capData.domestic)}
+        {renderCapSection('U.S. Equity', capData.domestic)}
         {renderCapSection('International Equity', capData.foreign)}
         {renderCapSection('Combined Equity', capData.combined)}
         {/* Percentages here are shares of style-boxed equity. If any equity
@@ -464,9 +464,9 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
             ? `Percentages are shares of style-boxed equity — ${formatCurrency(capData.coverage.styledPost)} of ` +
               `${formatCurrency(capData.coverage.totalEquityPost)} (${formatPercent(capData.coverage.coveragePct)}). ` +
               `Excluded, having no size / value-growth style box: ` +
-              capData.coverage.excluded.map(e => `${displayName(e.category, summaryView)} ${formatCurrency(e.post)}`).join(', ') +
+              capData.coverage.excluded.map(e => `${displayName(e.category)} ${formatCurrency(e.post)}`).join(', ') +
               `. These appear on the Summary page.`
-            : 'Percentages are shares of style-boxed equity (the Domestic and International size / value-growth grid).'}
+            : 'Percentages are shares of style-boxed equity (the U.S. and International size / value-growth grid).'}
           {excludedEquityNote ? ` ${excludedEquityNote}` : ''}
         </Text>
       </Page>
@@ -1042,7 +1042,6 @@ export default function PdfPanel() {
           overallTotal={overallTotal}
           classificationGaps={classificationGaps}
           sections={sections}
-          summaryView={summaryView}
           capData={capData}
           accounts={accounts}
           chartImage={includeSections.summary ? chartImage : null}
@@ -1095,7 +1094,7 @@ export default function PdfPanel() {
             {[
               { key: 'summary', label: 'Summary', desc: `Household rollup table + pie chart (${summaryView === 'model' ? 'Model' : 'Condensed'} view, set on the Summary tab)` },
               { key: 'positions', label: 'Positions', desc: 'Each security once, in the order sorted on the Positions tab' },
-              { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (Domestic / International / Combined) — managed accounts' },
+              { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (U.S. / International / Combined) — managed accounts' },
               { key: 'securities', label: 'Securities', desc: 'Per-account holdings detail' },
               { key: 'expenses', label: 'Expenses', desc: 'Fund expense ratios and estimated annual costs', hint: expenseCacheEmptyUi ? '(fetch expense ratios on the Expenses tab first)' : null },
               { key: 'trades', label: 'Trades', desc: 'Every proposed trade as an order, account by account', hint: noTrades ? '(no trades proposed yet)' : null },

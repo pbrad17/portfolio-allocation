@@ -269,7 +269,7 @@ export function getSummaryData(allAccounts, targetProfile, customSecurities = {}
     if (TARGET_ROLLUP[cat]) {
       rows.push({
         category: cat,
-        label: displayName(cat, view),
+        label: displayName(cat),
         subRow: true,
         portfolioDollar,
         portfolioPct,
@@ -301,7 +301,7 @@ export function getSummaryData(allAccounts, targetProfile, customSecurities = {}
 
     rows.push({
       category: cat,
-      label: displayName(cat, view),
+      label: displayName(cat),
       // Display values: combined when this category has rollup children
       portfolioDollar: children.length > 0 ? combinedDollar : portfolioDollar,
       portfolioPct: children.length > 0 ? combinedPct : portfolioPct,

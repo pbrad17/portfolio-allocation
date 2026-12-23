@@ -347,7 +347,7 @@ describe('getHouseholdPositions — disclosure', () => {
         h({ id: 2, ticker: 'VTEB', style: 'Municipal Bonds' }),
       ]),
     ]);
-    expect(positions.find(p => p.ticker === 'VTI').category).toBe('Domestic');
+    expect(positions.find(p => p.ticker === 'VTI').category).toBe('U.S. All Cap');
     expect(positions.find(p => p.ticker === 'VTEB').category).toBe('Municipal Bonds');
   });
 

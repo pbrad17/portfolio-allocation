@@ -65,7 +65,7 @@ function categoryOf(style, view) {
   if (!style) return 'Unclassified';
   if (style.startsWith(CUSTOM_PREFIX)) return 'Custom Security';
   const sleeve = sleeveOf(style) || 'Other Equity';
-  return displayName(view === 'model' ? sleeve : VALUE_SLEEVES[sleeve] || sleeve, view);
+  return displayName(view === 'model' ? sleeve : VALUE_SLEEVES[sleeve] || sleeve);
 }
 
 /** Distinct non-empty values, in first-seen order. */

@@ -12,6 +12,7 @@
 // must never be copied from another lot.
 
 import { TICKER_DB } from '../data/tickerDb';
+import { STOCK_STYLES } from '../data/stockStyles';
 import { regionBucket } from '../data/styleMapping';
 import { properName } from './properName';
 import { NO_SYMBOL } from './ticker';
@@ -62,6 +63,24 @@ export function correctStyle(holding) {
   const isReit = TICKER_DB[holding.ticker?.toUpperCase().trim()]?.style === 'Real Estate'
     || /(?<!\b(ex|non)[ -])\bREIT\b/i.test(holding.securityName || '');
   return stockStyle && isReit ? { ...holding, style: 'Real Estate' } : holding;
+}
+
+/** A remembered lookup, cleaned up: the stock may have changed style since. */
+export function refreshLookup(ticker, entry) {
+  const stale = !entry.override && !entry.verified && entry.style?.startsWith('Domestic');
+  return { ...entry, name: properName(entry.name, ticker), style: (stale && STOCK_STYLES[ticker]) || entry.style };
+}
+
+/** U.S. stocks held under a style that is no longer current: [{ ticker, from, to }]. */
+export function outdatedStockStyles(accounts, resolvedSecurities) {
+  const found = {};
+  for (const { ticker, style } of accounts.flatMap(a => a.holdings)) {
+    const to = STOCK_STYLES[ticker];
+    if (!to || !style?.startsWith('Domestic') || resolvedSecurities[ticker]?.override) continue;
+    // Coca-Cola's own setting in the built-in list is fine too
+    if (![to, TICKER_DB[ticker]?.style].includes(style)) found[ticker] ??= { ticker, from: style, to };
+  }
+  return Object.values(found);
 }
 
 /**

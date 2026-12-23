@@ -57,7 +57,7 @@ function HouseholdSnapshot() {
 }
 
 export default function AssumptionsPanel() {
-  const { assumptions, setAssumptions, customSecurities, addCustomSecurity, updateCustomSecurity, removeCustomSecurity, summaryView } = useAppContext();
+  const { assumptions, setAssumptions, customSecurities, addCustomSecurity, updateCustomSecurity, removeCustomSecurity } = useAppContext();
   const [csExpanded, setCsExpanded] = useState(false);
   const [newTicker, setNewTicker] = useState('');
 
@@ -210,7 +210,7 @@ export default function AssumptionsPanel() {
                         <div className="space-y-1">
                           {group.categories.map(cat => (
                             <div key={cat} className="flex items-center gap-2">
-                              <label className="text-xs text-text-primary/70 flex-1 truncate" title={displayName(cat, summaryView)}>{displayName(cat, summaryView)}</label>
+                              <label className="text-xs text-text-primary/70 flex-1 truncate" title={displayName(cat)}>{displayName(cat)}</label>
                               <div className="flex items-center">
                                 <input
                                   type="number"

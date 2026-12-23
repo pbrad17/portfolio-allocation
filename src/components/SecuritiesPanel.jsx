@@ -1,7 +1,9 @@
-import { useState, useRef, useDeferredValue } from 'react';
+import { useState, useRef, useMemo, useDeferredValue } from 'react';
 import { useAppContext } from '../AppContext';
 import { TICKER_DB } from '../data/tickerDb';
-import { STYLE_OPTIONS, displayName, sleeveOf } from '../data/styleMapping';
+import { STYLE_GROUPS, displayName, sleeveOf } from '../data/styleMapping';
+import { STOCK_STYLES_AS_OF } from '../data/stockStyles';
+import { outdatedStockStyles } from '../utils/sessionLookup';
 import {
   getMarketValue, getPostValue, getAccountTotal,
   getUnrealizedGain, getRealizedGain, getGainSummary, hasKnownBasis, isLongTerm,
@@ -153,7 +155,7 @@ function RowButton({ icon, tone, title, pressed, ...props }) {
 function StyleSelect({ value, onChange, customSecurities }) {
   const [ready, setReady] = useState(false);
   const load = () => setReady(true);
-  const styles = STYLE_OPTIONS.filter(s => ready || s.style === value);
+  const groups = STYLE_GROUPS.filter(g => ready || g.styles.includes(value));
   const custom = Object.entries(customSecurities).filter(([t]) => ready || `Custom: ${t}` === value);
   return (
     <select
@@ -161,11 +163,15 @@ function StyleSelect({ value, onChange, customSecurities }) {
       onChange={e => onChange(e.target.value)}
       onPointerEnter={load}
       onFocus={load}
-      className="w-44 bg-dark-bg border border-border text-text-primary px-1 py-1 rounded text-xs focus:outline-none focus:border-accent"
+      className="w-56 bg-dark-bg border border-border text-text-primary px-1 py-1 rounded text-xs focus:outline-none focus:border-accent"
     >
       <option value="">Select Style...</option>
-      {styles.map(s => (
-        <option key={s.style} value={s.style} className="bg-dark-bg">{displayName(s.style)}</option>
+      {groups.map(g => (
+        <optgroup key={g.label} label={g.label}>
+          {g.styles.filter(s => ready || s === value).map(s => (
+            <option key={s} value={s} className="bg-dark-bg">{displayName(s)}</option>
+          ))}
+        </optgroup>
       ))}
       {custom.length > 0 && (
         <optgroup label="Custom Securities">
@@ -913,6 +919,32 @@ function AccountTab({ account }) {
   );
 }
 
+// A style saved in a file, or picked months ago, does not follow the stock when
+// Morningstar moves it. Say so and offer the current one; never change it unasked.
+function StyleCheck() {
+  const { accounts, resolvedSecurities, updateStockStyles, stylesKept, setStylesKept } = useAppContext();
+  const outdated = useMemo(() => outdatedStockStyles(accounts, resolvedSecurities), [accounts, resolvedSecurities]);
+  if (outdated.length === 0 || stylesKept) return null;
+  const [y, m, d] = STOCK_STYLES_AS_OF.split('-');
+  const button = 'px-3 py-1 rounded border border-border text-xs whitespace-nowrap hover:bg-alt-bg transition-colors';
+  return (
+    <div className="flex items-start gap-3 mb-4 px-3 py-2 bg-dark-bg border border-accent/50 rounded-lg text-sm">
+      <details className="flex-1">
+        <summary className="cursor-pointer py-0.5">
+          {outdated.length === 1 ? '1 stock is' : `${outdated.length} stocks are`} styled differently from Morningstar's data of {m}/{d}/{y}. Click to see the list.
+        </summary>
+        <ul className="mt-2 mb-1 columns-2 text-xs text-text-primary/80">
+          {outdated.map(o => (
+            <li key={o.ticker}><span className="font-semibold">{o.ticker}</span>: {displayName(o.from)} → {displayName(o.to)}</li>
+          ))}
+        </ul>
+      </details>
+      <button className={`${button} text-accent font-semibold`} onClick={() => updateStockStyles(outdated)}>Use Current Styles</button>
+      <button className={button} onClick={() => setStylesKept(true)}>Keep Mine</button>
+    </div>
+  );
+}
+
 export default function SecuritiesPanel() {
   const { accounts, addAccount, moveAccount, reorderAccount, sessionEpoch } = useAppContext();
   const householdTotal = accounts.reduce((s, a) => s + getAccountTotal(a.holdings), 0);
@@ -936,6 +968,8 @@ export default function SecuritiesPanel() {
           Household <span className="text-text-primary font-semibold tabular-nums">{formatCurrency(householdTotal)}</span>
         </p>
       </div>
+
+      <StyleCheck />
 
       <div className="flex items-stretch gap-1.5 mb-4 flex-wrap">
         {accounts.map((a, idx) => (

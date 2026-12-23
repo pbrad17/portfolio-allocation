@@ -3,15 +3,17 @@ import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { getSummaryData } from '../utils/calculations';
 import { PIE_COLORS } from '../data/colors';
-import { LABEL_LINE, layoutPie, sideWalls, sliceTopPath, sideWallPath } from '../utils/pieGeometry';
+import { measureText } from '../utils/pdfColumns';
+import { LABEL_LINE, contentBox, layoutPie, sideWalls, sliceTopPath, sideWallPath } from '../utils/pieGeometry';
 
 const WIDTH = 600;
 const HEIGHT = 460;
 const CX = 300;
 const CY = 200;
-const RX = 150;  // horizontal radius (ellipse)
-const RY = 100;  // vertical radius (ellipse for 3D tilt)
 const DEPTH = 30; // 3D depth in pixels
+const PIE = { height: HEIGHT, cx: CX, cy: CY, rx: 150, ry: 100, depth: DEPTH }; // rx, ry: the ellipse
+// On screen the pie is bigger beside its labels; in print the page is wide enough
+const SCREEN_PIE = { ...PIE, rx: 175, ry: 125 };
 
 function darkenColor(hex, factor = 0.6) {
   const r = Math.round(parseInt(hex.slice(1, 3), 16) * factor);
@@ -26,14 +28,16 @@ function darkenColor(hex, factor = 0.6) {
 function Pie3DChart({ data, theme, fluid }) {
   const textColor = theme === 'light' ? '#1A2E3D' : '#FFFFFF';
 
-  const { slices, labels, height } = layoutPie(
-    data, { height: HEIGHT, cx: CX, cy: CY, rx: RX, ry: RY, depth: DEPTH });
+  const pie = fluid ? SCREEN_PIE : PIE;
+  const { rx: RX, ry: RY } = pie;
+  const { slices, labels, height } = layoutPie(data, pie);
+  const box = fluid ? contentBox(labels, height, pie, measureText) : { x: 0, y: 0, width: WIDTH, height };
   for (const s of slices) s.color = PIE_COLORS[s.index % PIE_COLORS.length];
   // Back-to-front so nearer walls paint over farther ones
   const walls = sideWalls(slices);
 
   return (
-    <svg width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`} style={fluid ? { width: '100%', height: 'auto' } : undefined}>
+    <svg width={box.width} height={box.height} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`} style={fluid ? { width: '100%', height: 'auto' } : undefined}>
       {/* Extruded side walls — front rim only, painted back to front */}
       {walls.map((wall, i) => {
         const d = sideWallPath(CX, CY, RX, RY, DEPTH, wall.start, wall.end);
@@ -117,7 +121,7 @@ export default function PieChartWidget({ visible = true }) {
     <div
       id="summary-pie-chart"
       style={visible
-        ? { flex: '1 1 440px', maxWidth: WIDTH } // gives way to a wide table before dropping below it
+        ? { flex: '99 1 440px', maxWidth: 760 } // takes the room the table does not need, or drops below it
         : { position: 'absolute', left: '-9999px', top: 0 }
       }
     >

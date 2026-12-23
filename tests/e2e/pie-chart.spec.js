@@ -79,7 +79,7 @@ test.describe('summary pie chart', () => {
         labels: [...svg.querySelectorAll('g')].map(g => parseFloat(g.textContent.match(/([\d.]+)%$/)[1])),
         cut: texts.filter(el => {
           const b = el.getBBox();
-          return b.x < 0 || b.y < 0 || b.x + b.width > frame.width || b.y + b.height > frame.height;
+          return b.x < frame.x || b.y < frame.y || b.x + b.width > frame.x + frame.width || b.y + b.height > frame.y + frame.height;
         }).map(el => el.textContent),
       };
     });

@@ -20,7 +20,7 @@ describe('share-class symbols', () => {
 
   it('fills in Berkshire from a Schwab file', () => {
     const [h] = importFromCsv('Symbol/CUSIP,Name,Quantity,Price\nBRK/B,BERKSHIRE HATHAWAY CLASS B,10,500', 'x.csv').accounts[0].holdings;
-    expect(h).toMatchObject({ ticker: 'BRK.B', style: 'Domestic Large Blend' });
+    expect(h).toMatchObject({ ticker: 'BRK.B', style: 'Domestic Large Value' });
   });
 });
 
@@ -84,7 +84,7 @@ describe('"NO NUMBER" private investments', () => {
 });
 
 describe('advisor corrections, 2026-12-22', () => {
-  it('files Coca-Cola as Large Blend, as Morningstar does', () => {
+  it('keeps Coca-Cola as Large Blend', () => {
     expect(TICKER_DB.KO.style).toBe('Domestic Large Blend');
   });
 

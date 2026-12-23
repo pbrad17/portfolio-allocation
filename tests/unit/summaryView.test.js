@@ -86,7 +86,7 @@ describe('getSummaryData views', () => {
   });
 
   it('follows the order of the model grid', () => {
-    expect(summarySections('model')[0].categories.slice(0, 6).map(c => displayName(c, 'model'))).toEqual([
+    expect(summarySections('model')[0].categories.slice(0, 6).map(c => displayName(c))).toEqual([
       'U.S. All Cap', 'U.S. All Cap Value', 'Real Estate Investment Trust',
       'International All Cap', 'International All Cap Value', "Intn'l. Emerging Markets",
     ]);
@@ -111,11 +111,14 @@ describe('getSummaryData views', () => {
 });
 
 describe('names', () => {
-  it('shows Foreign as International and reads either back to the stored style', () => {
+  it('shows the model names and reads either back to the stored style', () => {
+    expect(displayName('Domestic Large Blend')).toBe('U.S. Large Core');
+    expect(canonicalStyle('International Large Blend')).toBe('Foreign Large Blend');
     expect(displayName('Foreign Small Value')).toBe('International Small Value');
     for (const { style } of STYLE_OPTIONS) {
       expect(canonicalStyle(displayName(style))).toBe(style);
       expect(canonicalStyle(style)).toBe(style);
+      expect(canonicalStyle(style.replace(/^Foreign/, 'International'))).toBe(style); // files exported before the grid's names
     }
     expect(canonicalStyle('Something else')).toBe('Something else');
   });

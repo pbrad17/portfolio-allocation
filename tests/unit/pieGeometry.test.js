@@ -233,15 +233,15 @@ describe('labelLines', () => {
     expect(labelLines('International All Cap Value')).toEqual(['International', 'All Cap Value']);
     for (const { categories } of summarySections('model')) {
       for (const c of categories) {
-        for (const line of labelLines(displayName(c, 'model'))) expect(line.length).toBeLessThanOrEqual(20);
+        for (const line of labelLines(displayName(c))) expect(line.length).toBeLessThanOrEqual(20);
       }
     }
   });
 });
 
-describe('layoutPie', () => {
-  const pie = { width: 600, height: 460, cx: 300, cy: 200, rx: 150, ry: 100, depth: 30 };
-  const names = summarySections('model').flatMap(s => s.categories).map(c => displayName(c, 'model'));
+describe.each([['in print', 150, 100], ['on screen', 175, 125]])('layoutPie %s', (_where, rx, ry) => {
+  const pie = { width: 600, height: 460, cx: 300, cy: 200, rx, ry, depth: 30 };
+  const names = summarySections('model').flatMap(s => s.categories).map(c => displayName(c));
   const layout = values => layoutPie(values.map((value, i) => ({ name: names[i], value })), pie);
   const cases = {
     'a big slice and a tail of small ones': [61.9, 9, 8.3, 7.2, 3, 2.8, 2.1, 1.7, 1.3, 1, 0.8, 0.3, 0.1],

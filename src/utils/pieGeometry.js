@@ -198,6 +198,20 @@ export function layoutPie(data, pie) {
   return best;
 }
 
+/** The part of the drawing that is not blank, so the screen can show it larger. */
+export function contentBox(labels, height, { cx, cy, rx, ry, depth }, measure) {
+  // The app's font runs up to a tenth wider than the one measured
+  const sides = labels.map(l => l.x + (l.right ? 1 : -1) * 1.1 * Math.max(...l.lines.map((line, i) =>
+    measure(l.compact && i === l.lines.length - 1 ? `${line} 0.0%` : line, 10, true))));
+  const x = Math.min(cx - rx, ...sides) - EDGE;
+  const y = Math.max(0, Math.min(cy - ry, ...labels.map(l => l.top)) - EDGE);
+  return {
+    x, y,
+    width: Math.max(cx + rx, ...sides) + EDGE - x,
+    height: Math.min(height, Math.max(cy + ry + depth, ...labels.map(l => l.bottom)) + EDGE) - y,
+  };
+}
+
 /** Wedge on the top face. */
 export function sliceTopPath(cx, cy, rx, ry, startAngle, endAngle) {
   const sweep = endAngle - startAngle;

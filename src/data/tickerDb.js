@@ -1,3 +1,5 @@
+import { STOCK_STYLES } from './stockStyles.js';
+
 export const TICKER_SYMBOLS = [];
 
 export const TICKER_DB = {
@@ -48,7 +50,6 @@ export const TICKER_DB = {
   "AMX": { name: "America Movil SAB de CV ADR", style: "Emerging Markets", price: 25.99 },
   "AMZN": { name: "Amazon.com Inc.", style: "Domestic Large Growth", price: 216.82 },
   "ANET": { name: "Arista Networks", style: "Domestic Large Growth", price: 0.00 },
-  "ANSS": { name: "ANSYS", style: "Domestic Large Growth", price: 0.00 },
   "AON": { name: "Aon", style: "Domestic Large Blend", price: 0.00 },
   "AOS": { name: "A. O. Smith", style: "Domestic Mid Blend", price: 0.00 },
   "APA": { name: "APA Corporation", style: "Domestic Mid Value", price: 0.00 },
@@ -917,6 +918,12 @@ export const TICKER_DB = {
   "ZTO": { name: "ZTO Express (Cayman) Inc ADR", style: "Emerging Markets", price: 22.38 },
   "ZTS": { name: "Zoetis", style: "Domestic Large Growth", price: 0.00 },
 };
+
+// A U.S. stock's size and style move with its price, so the ones typed above go
+// stale: the current ones replace them. Coca-Cola stays Large Blend (advisor, 2026-12-22).
+for (const [ticker, entry] of Object.entries(TICKER_DB)) {
+  if (entry.style.startsWith('Domestic') && ticker !== 'KO') entry.style = STOCK_STYLES[ticker] ?? entry.style;
+}
 
 // Populate after TICKER_DB is defined
 TICKER_SYMBOLS.push(...Object.keys(TICKER_DB));

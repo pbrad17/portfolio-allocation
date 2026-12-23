@@ -93,18 +93,29 @@ export function summarySections(view) {
     .map(([name, categories]) => ({ name, categories }));
 }
 
-// What the advisor reads for a stored style or category. The stored word stays
-// "Foreign" (saved sessions and cached lookups use it); the screen, PDF and
-// spreadsheet exports say "International". Pass the summary view when naming an
-// asset class, which gives the grid's name; leave it out for a holding's style.
-export function displayName(name, view) {
-  return (view && MODEL_NAMES[name]) || (name || '').replace(/^Foreign\b/, 'International');
+// What the advisor reads for a stored style or category: the grid's names, and
+// Morningstar's "Core" for the middle of the style box. The stored words stay
+// "Domestic", "Foreign" and "Blend" (saved sessions and cached lookups use them).
+export function displayName(name) {
+  return MODEL_NAMES[name] || (name || '')
+    .replace(/^Domestic\b/, 'U.S.').replace(/^Foreign\b/, 'International').replace(/ Blend$/, ' Core');
 }
 
 // The stored style behind a displayed one, for re-importing our own exports.
+// Older ones say "International" with the rest of the stored name.
 export function canonicalStyle(name) {
-  return STYLE_OPTIONS.find(s => displayName(s.style) === name)?.style ?? name;
+  return STYLE_OPTIONS.find(s => displayName(s.style) === name)?.style ?? name.replace(/^International\b/, 'Foreign');
 }
+
+// The style list in the order and under the headings of the Summary's model view.
+export const STYLE_GROUPS = [
+  ...['Domestic', 'Domestic Value', 'Foreign', 'Foreign Value'].map(sleeve => ({
+    label: MODEL_NAMES[sleeve], styles: STYLE_OPTIONS.map(s => s.style).filter(s => sleeveOf(s) === sleeve),
+  })),
+  ...[['Other Equities', 'Equities'], ['Fixed Income', 'Fixed Income'], ['Alternatives', 'Alternatives']].map(([label, assetClass]) => ({
+    label, styles: STYLE_OPTIONS.filter(s => s.assetClass === assetClass && !/^(Domestic|Foreign)$/.test(s.category)).map(s => s.style),
+  })),
+];
 
 // A style's category with the value sleeve kept apart; undefined if unmapped.
 export function sleeveOf(style) {

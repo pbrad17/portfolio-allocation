@@ -32,13 +32,13 @@ function DiffCell({ value }) {
   return <td className={`px-2 py-1.5 text-right text-sm ${color}`}>{formatPercent(value)}</td>;
 }
 
-function SummaryRow({ row, bgClass, cols, view }) {
+function SummaryRow({ row, bgClass, cols }) {
   return (
     <tr className={bgClass}>
       {row.subRow ? (
         <td
           className="px-2 py-1.5 text-sm pl-8 text-text-primary/60 italic whitespace-nowrap"
-          title={`Included in the ${displayName(row.rollsInto, view)} row above — shown for visibility, not double-counted`}
+          title={`Included in the ${displayName(row.rollsInto)} row above — shown for visibility, not double-counted`}
         >
           incl. {row.label}
         </td>
@@ -185,7 +185,7 @@ export default function SummaryPanel() {
 
       <div className="flex gap-6 flex-wrap">
         {/* Table */}
-        <div className="flex-1">
+        <div className="flex-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-header-bg">
@@ -207,7 +207,7 @@ export default function SummaryPanel() {
                       </td>
                     </tr>
                     {sectionRows.map((r, i) => (
-                      <SummaryRow key={r.category} row={r} view={summaryView} cols={visibleCols} bgClass={i % 2 === 0 ? 'bg-dark-bg' : 'bg-alt-bg'} />
+                      <SummaryRow key={r.category} row={r} cols={visibleCols} bgClass={i % 2 === 0 ? 'bg-dark-bg' : 'bg-alt-bg'} />
                     ))}
                     <TotalRow label={`${section.name} Total`} data={sectionTotal} cols={visibleCols} borderClass="border-t border-steel-blue" />
                   </tbody>
@@ -220,7 +220,7 @@ export default function SummaryPanel() {
 
           {rows.some(r => r.rollsInto && (r.portfolioDollar !== 0 || r.overallDollar !== 0)) && (
             <p className="mt-2 text-xs text-steel-blue/70">
-              The {displayName('Investment Grade', summaryView)} row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
+              The {displayName('Investment Grade')} row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
             </p>
           )}
 
