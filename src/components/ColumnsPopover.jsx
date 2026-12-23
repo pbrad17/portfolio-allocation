@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import ReorderList from './ReorderList';
 
 /**
  * Load persisted column state from localStorage.
@@ -46,16 +47,15 @@ export function saveColumnState(storageKey, state) {
 
 /**
  * Small "Columns" button that toggles a popover listing columns with
- * show/hide checkboxes and (optionally) reorder buttons.
+ * show/hide checkboxes, put in order by dragging or with the arrow buttons.
  *
  * Props:
- * - columns: [{ key, label, locked? }] in display order (locked columns are
- *   shown greyed-out with a lock note and cannot be toggled or moved)
+ * - columns: [{ key, label }] in display order
+ * - lockedLabel: the first column, always shown and never moved
  * - hidden: array of hidden column keys
- * - reorderable: show per-row up/down buttons for non-locked columns
- * - onToggle(key), onMove(key, direction), onReset()
+ * - onToggle(key), onMove(key, toKey), onReset()
  */
-export default function ColumnsPopover({ columns, hidden, reorderable = false, onToggle, onMove, onReset }) {
+export default function ColumnsPopover({ columns, lockedLabel, hidden, onToggle, onMove, onReset }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -67,8 +67,6 @@ export default function ColumnsPopover({ columns, hidden, reorderable = false, o
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [open]);
-
-  const movable = columns.filter(c => !c.locked);
 
   return (
     <div className="relative" ref={ref}>
@@ -87,46 +85,24 @@ export default function ColumnsPopover({ columns, hidden, reorderable = false, o
 
       {open && (
         <div className="absolute right-0 top-full mt-1 z-10 bg-dark-bg border border-border rounded-lg shadow-lg p-3 w-64">
-          <div className="space-y-1">
-            {columns.map(col => {
-              const movIdx = movable.findIndex(c => c.key === col.key);
-              return (
-                <div key={col.key} className="flex items-center gap-2 py-0.5">
-                  <label className={`flex items-center gap-2 flex-1 min-w-0 ${col.locked ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer group'}`}>
-                    <input
-                      type="checkbox"
-                      checked={col.locked || !hidden.includes(col.key)}
-                      disabled={col.locked}
-                      onChange={() => onToggle(col.key)}
-                      className="accent-accent"
-                    />
-                    <span className="text-sm truncate group-hover:text-accent transition-colors">{col.label}</span>
-                    {col.locked && <span className="text-xs text-text-primary/50 whitespace-nowrap">(locked)</span>}
-                  </label>
-                  {reorderable && !col.locked && (
-                    <>
-                      <button
-                        onClick={() => onMove(col.key, -1)}
-                        disabled={movIdx === 0}
-                        className="px-1.5 py-0.5 text-xs rounded border border-border hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-border disabled:hover:text-text-primary transition-colors"
-                        title="Move Up"
-                      >
-                        ▲
-                      </button>
-                      <button
-                        onClick={() => onMove(col.key, 1)}
-                        disabled={movIdx === movable.length - 1}
-                        className="px-1.5 py-0.5 text-xs rounded border border-border hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-border disabled:hover:text-text-primary transition-colors"
-                        title="Move Down"
-                      >
-                        ▼
-                      </button>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <label className="flex items-center gap-2 py-0.5 mb-1 opacity-40 cursor-not-allowed">
+            <input type="checkbox" checked disabled className="accent-accent" />
+            <span className="text-sm truncate">{lockedLabel}</span>
+            <span className="text-xs whitespace-nowrap">(locked)</span>
+          </label>
+          <ReorderList items={columns} onMove={onMove} rowClassName="py-0.5">
+            {col => (
+              <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer group">
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(col.key)}
+                  onChange={() => onToggle(col.key)}
+                  className="accent-accent"
+                />
+                <span className="text-sm truncate group-hover:text-accent transition-colors">{col.label}</span>
+              </label>
+            )}
+          </ReorderList>
           <div className="mt-2 pt-2 border-t border-border flex justify-end">
             <button
               onClick={onReset}

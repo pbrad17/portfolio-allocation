@@ -7,6 +7,7 @@ import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName, summarySections } from '../data/styleMapping';
 import {
+  CAP_TARGET_NOTE,
   getSummaryData, getSectionTotal, getCapitalizationData, getClassificationGaps,
   getExcludedNote, isEquityHolding,
   getAccountTotal, getMarketValue, getPostValue,
@@ -19,6 +20,8 @@ import { fitColumns } from '../utils/pdfColumns';
 import { formatCurrency, formatPercent, formatPrice, formatQuantity, formatDate, outputFileName } from '../utils/formatting';
 import { computeExpenseData, readExpenseCache } from '../utils/expenses';
 import { getTradeList } from '../utils/tradeList';
+import { moveKey } from '../utils/moveKey';
+import ReorderList from './ReorderList';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
 import { loadPdfOptions, savePdfOptions, clearPdfOptions } from '../utils/pdfOptions';
 
@@ -121,6 +124,7 @@ const PDF_OPTION_DEFAULTS = {
   },
   sectionOrder: ['summary', 'positions', 'capitalization', 'securities', 'expenses', 'trades'],
   summaryColOrder: DEFAULT_SUM_COL_ORDER,
+  capColOrder: ['currentDollar', 'currentPct', 'changeDollar', 'postDollar', 'postPct', 'targetPct', 'difference'],
 };
 
 function getVisibleSumCols(includeSummaryColumns, summaryColOrder) {
@@ -221,13 +225,13 @@ const ALL_CAP_COLS = [
   { key: 'difference', label: 'Diff %', width: 14, align: 'right', toggleable: true },
 ];
 
-function getVisibleCapCols(includeCapColumns) {
-  const visible = ALL_CAP_COLS.filter(c => !c.toggleable || includeCapColumns[c.key]);
+function getVisibleCapCols(includeCapColumns, capColOrder) {
+  const visible = ['style', ...capColOrder.filter(k => includeCapColumns[k])].map(k => ALL_CAP_COLS.find(c => c.key === k));
   const totalW = visible.reduce((s, c) => s + c.width, 0);
   return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
 
-function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty, positions }) {
+function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, capColOrder, expenseData, expenseCacheEmpty, positions }) {
   const excludedNote = getExcludedNote(accounts);
   const excludedEquityNote = getExcludedNote(accounts.filter(a => a.managed !== false), isEquityHolding);
   const summaryNotes = [...classificationGaps, excludedNote].filter(Boolean);
@@ -249,7 +253,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
 
   const sumCols = getVisibleSumCols(includeSummaryColumns, summaryColOrder);
 
-  const capCols = getVisibleCapCols(includeCapColumns);
+  const capCols = getVisibleCapCols(includeCapColumns, capColOrder);
 
   const CAP_GROUPS = [
     { label: 'Large', indices: [0, 1] },
@@ -452,9 +456,9 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
           <Text style={[s.title, { fontSize: 14 }]}>Equity Capitalization Breakdown</Text>
           <Text style={s.subtitle}>{assumptions.clientName} | {formatDate(assumptions.asOfDate)}</Text>
         </View>
+        {renderCapSection('Combined Equity', capData.combined)}
         {renderCapSection('U.S. Equity', capData.domestic)}
         {renderCapSection('International Equity', capData.foreign)}
-        {renderCapSection('Combined Equity', capData.combined)}
         {/* Percentages here are shares of style-boxed equity. If any equity
             has no style box (Emerging Markets, Real Estate, composites), the
             page has to say so rather than let the 100% total imply coverage
@@ -468,6 +472,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
               `. These appear on the Summary page.`
             : 'Percentages are shares of style-boxed equity (the U.S. and International size / value-growth grid).'}
           {excludedEquityNote ? ` ${excludedEquityNote}` : ''}
+          {includeCapColumns.targetPct || includeCapColumns.difference ? ` ${CAP_TARGET_NOTE}` : ''}
         </Text>
       </Page>
     );
@@ -924,13 +929,14 @@ export default function PdfPanel() {
   const [includeCapColumns, setIncludeCapColumns] = useState(restored.includeCapColumns);
   const [sectionOrder, setSectionOrder] = useState(restored.sectionOrder);
   const [summaryColOrder, setSummaryColOrder] = useState(restored.summaryColOrder);
+  const [capColOrder, setCapColOrder] = useState(restored.capColOrder);
 
   useEffect(() => {
     savePdfOptions({
       includeSections, includeColumns, includeSummaryColumns,
-      includeCapColumns, sectionOrder, summaryColOrder,
+      includeCapColumns, sectionOrder, summaryColOrder, capColOrder,
     });
-  }, [includeSections, includeColumns, includeSummaryColumns, includeCapColumns, sectionOrder, summaryColOrder]);
+  }, [includeSections, includeColumns, includeSummaryColumns, includeCapColumns, sectionOrder, summaryColOrder, capColOrder]);
 
   const resetOptions = () => {
     clearPdfOptions();
@@ -940,6 +946,7 @@ export default function PdfPanel() {
     setIncludeCapColumns({ ...PDF_OPTION_DEFAULTS.includeCapColumns });
     setSectionOrder([...PDF_OPTION_DEFAULTS.sectionOrder]);
     setSummaryColOrder([...PDF_OPTION_DEFAULTS.summaryColOrder]);
+    setCapColOrder([...PDF_OPTION_DEFAULTS.capColOrder]);
   };
 
   const toggleSection = (key) => {
@@ -954,25 +961,6 @@ export default function PdfPanel() {
   const toggleCapColumn = (key) => {
     setIncludeCapColumns(prev => ({ ...prev, [key]: !prev[key] }));
   };
-  const moveSection = (index, direction) => {
-    setSectionOrder(prev => {
-      const next = [...prev];
-      const target = index + direction;
-      if (target < 0 || target >= next.length) return prev;
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-  };
-  const moveSummaryCol = (index, direction) => {
-    setSummaryColOrder(prev => {
-      const next = [...prev];
-      const target = index + direction;
-      if (target < 0 || target >= next.length) return prev;
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-  };
-
   // Read once per mount (the panel remounts on every tab visit, and the
   // cache is only written from the Expenses tab). Drives the UI hint;
   // handleGenerate re-reads fresh at generation time.
@@ -1053,6 +1041,7 @@ export default function PdfPanel() {
           showZeroRows={showZeroRows}
           sectionOrder={sectionOrder}
           summaryColOrder={summaryColOrder}
+          capColOrder={capColOrder}
           expenseData={expenseData}
           expenseCacheEmpty={expenseCacheEmpty}
           positions={{ ...household, positions: sortPositions(household.positions, sortKey, sortDir) }}
@@ -1071,7 +1060,7 @@ export default function PdfPanel() {
       alert(`PDF report failed: ${e?.message || e}`);
     }
     setGenerating(false);
-  }, [summaryView, accounts, assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, theme, fileName, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder]);
+  }, [summaryView, accounts, assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, theme, fileName, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, capColOrder]);
 
   return (
     <div>
@@ -1094,7 +1083,7 @@ export default function PdfPanel() {
             {[
               { key: 'summary', label: 'Summary', desc: `Household rollup table + pie chart (${summaryView === 'model' ? 'Model' : 'Condensed'} view, set on the Summary tab)` },
               { key: 'positions', label: 'Positions', desc: 'Each security once, in the order sorted on the Positions tab' },
-              { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (U.S. / International / Combined) — managed accounts' },
+              { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (Combined / U.S. / International) — managed accounts' },
               { key: 'securities', label: 'Securities', desc: 'Per-account holdings detail' },
               { key: 'expenses', label: 'Expenses', desc: 'Fund expense ratios and estimated annual costs', hint: expenseCacheEmptyUi ? '(fetch expense ratios on the Expenses tab first)' : null },
               { key: 'trades', label: 'Trades', desc: 'Every proposed trade as an order, account by account', hint: noTrades ? '(no trades proposed yet)' : null },
@@ -1123,31 +1112,13 @@ export default function PdfPanel() {
           return (
         <div className="bg-dark-bg rounded-lg p-4 border border-border">
           <p className="text-sm text-steel-blue mb-3">Reorder Sections in the PDF:</p>
-          <div className="space-y-1">
-            {visibleOrder.map((key, visIdx) => {
-              const labels = { summary: 'Summary', positions: 'Positions', capitalization: 'Capitalization', securities: 'Securities', expenses: 'Expenses', trades: 'Trades' };
-              const fullIdx = sectionOrder.indexOf(key);
-              return (
-                <div key={key} className="flex items-center gap-2 py-1.5 px-3 bg-alt-bg rounded border border-border">
-                  <span className="text-sm flex-1">{labels[key]}</span>
-                  <button
-                    onClick={() => moveSection(fullIdx, -1)}
-                    disabled={visIdx === 0}
-                    className="px-1.5 py-0.5 text-xs rounded border border-border hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-border disabled:hover:text-text-primary transition-colors"
-                  >
-                    ▲
-                  </button>
-                  <button
-                    onClick={() => moveSection(fullIdx, 1)}
-                    disabled={visIdx === visibleOrder.length - 1}
-                    className="px-1.5 py-0.5 text-xs rounded border border-border hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-border disabled:hover:text-text-primary transition-colors"
-                  >
-                    ▼
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+          <ReorderList
+            items={visibleOrder.map(key => ({ key }))}
+            onMove={(key, toKey) => setSectionOrder(prev => moveKey(prev, key, toKey))}
+            rowClassName="py-1.5 px-3 bg-alt-bg border border-border"
+          >
+            {({ key }) => <span className="text-sm flex-1 capitalize">{key}</span>}
+          </ReorderList>
         </div>
           );
         })()}
@@ -1158,37 +1129,23 @@ export default function PdfPanel() {
             {includeSections.summary && (
               <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
                 <p className="text-sm text-steel-blue mb-3">Select and Reorder Columns for Summary Page:</p>
-                <div className="space-y-1">
-                  {summaryColOrder.map((key, idx) => {
-                    const col = ALL_SUM_COLS.find(c => c.key === key);
-                    if (!col) return null;
-                    return (
-                      <div key={key} className="flex items-center gap-2 py-1 px-2 bg-alt-bg rounded border border-border">
-                        <input
-                          type="checkbox"
-                          checked={includeSummaryColumns[key]}
-                          onChange={() => toggleSummaryColumn(key)}
-                          className="accent-accent"
-                        />
-                        <span className="text-sm flex-1">{col.label}</span>
-                        <button
-                          onClick={() => moveSummaryCol(idx, -1)}
-                          disabled={idx === 0}
-                          className="px-1.5 py-0.5 text-xs rounded border border-border hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-border disabled:hover:text-text-primary transition-colors"
-                        >
-                          ▲
-                        </button>
-                        <button
-                          onClick={() => moveSummaryCol(idx, 1)}
-                          disabled={idx === summaryColOrder.length - 1}
-                          className="px-1.5 py-0.5 text-xs rounded border border-border hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-border disabled:hover:text-text-primary transition-colors"
-                        >
-                          ▼
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
+                <ReorderList
+                  items={summaryColOrder.map(key => ALL_SUM_COLS.find(c => c.key === key))}
+                  onMove={(key, toKey) => setSummaryColOrder(prev => moveKey(prev, key, toKey))}
+                  rowClassName="py-1 px-2 bg-alt-bg border border-border"
+                >
+                  {col => (
+                    <label className="flex items-center gap-2 flex-1 cursor-pointer group">
+                      <input
+                        type="checkbox"
+                        checked={includeSummaryColumns[col.key]}
+                        onChange={() => toggleSummaryColumn(col.key)}
+                        className="accent-accent"
+                      />
+                      <span className="text-sm group-hover:text-accent transition-colors">{col.label}</span>
+                    </label>
+                  )}
+                </ReorderList>
                 <p className="text-xs text-text-primary/40 mt-2">Category is always included and locked as the first column.</p>
               </div>
             )}
@@ -1223,29 +1180,25 @@ export default function PdfPanel() {
             )}
             {includeSections.capitalization && (
               <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
-                <p className="text-sm text-steel-blue mb-3">Select Columns for Capitalization Page:</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { key: 'currentDollar', label: 'Current $' },
-                    { key: 'currentPct', label: 'Current %' },
-                    { key: 'changeDollar', label: 'Change $' },
-                    { key: 'postDollar', label: 'Post $' },
-                    { key: 'postPct', label: 'Post %' },
-                    { key: 'targetPct', label: 'Target %' },
-                    { key: 'difference', label: 'Diff %' },
-                  ].map(({ key, label }) => (
-                    <label key={key} className="flex items-center gap-2 cursor-pointer group">
+                <p className="text-sm text-steel-blue mb-3">Select and Reorder Columns for Capitalization Page:</p>
+                <ReorderList
+                  items={capColOrder.map(key => ALL_CAP_COLS.find(c => c.key === key))}
+                  onMove={(key, toKey) => setCapColOrder(prev => moveKey(prev, key, toKey))}
+                  rowClassName="py-1 px-2 bg-alt-bg border border-border"
+                >
+                  {col => (
+                    <label className="flex items-center gap-2 flex-1 cursor-pointer group">
                       <input
                         type="checkbox"
-                        checked={includeCapColumns[key]}
-                        onChange={() => toggleCapColumn(key)}
+                        checked={includeCapColumns[col.key]}
+                        onChange={() => toggleCapColumn(col.key)}
                         className="accent-accent"
                       />
-                      <span className="text-sm group-hover:text-accent transition-colors">{label}</span>
+                      <span className="text-sm group-hover:text-accent transition-colors">{col.label}</span>
                     </label>
-                  ))}
-                </div>
-                <p className="text-xs text-text-primary/40 mt-2">Style is always included.</p>
+                  )}
+                </ReorderList>
+                <p className="text-xs text-text-primary/40 mt-2">Style is always included and locked as the first column.</p>
               </div>
             )}
           </div>

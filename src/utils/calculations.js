@@ -3,7 +3,9 @@ import {
   displayName, sleeveOf, summarySections,
 } from '../data/styleMapping';
 import { isSheltered } from '../data/accountTax';
-import { formatCurrency, formatPercent } from './formatting';
+import { FUND_MIXES, FUND_MIXES_AS_OF } from '../data/fundMixes';
+import { formatCurrency, formatDate, formatPercent } from './formatting';
+import { canonicalTicker } from './ticker';
 
 export function getMarketValue(holding) {
   return (holding.quantity || 0) * (holding.price || 0);
@@ -410,6 +412,11 @@ function getEquityCoverage(accounts, customSecurities, styledCurrent, styledPost
   };
 }
 
+/** Where the page's targets come from, for the tab and the PDF. */
+export const CAP_TARGET_NOTE = 'Targets are the size and Value/Growth mix of the model\'s stock funds ' +
+  `(DFAU, DXUV, DFAI, DXIV) as of ${formatDate(FUND_MIXES_AS_OF)}. Those four funds are split by what they hold; ` +
+  'every other holding counts by its one style.';
+
 export function getCapitalizationData(allAccounts, targetProfile, customSecurities = {}) {
   const accounts = allocationAccounts(allAccounts);
   const total = getPortfolioTotal(accounts);
@@ -433,21 +440,26 @@ export function getCapitalizationData(allAccounts, targetProfile, customSecuriti
   const domesticOutputStyles = outputStylesFor(domesticPrefix);
   const foreignOutputStyles = outputStylesFor(foreignPrefix);
 
-  function calcSection(allStyles, outputStyles, sectionTarget) {
+  function calcSection(allStyles, outputStyles, sectionTarget, valueTarget, coreFund, valueFund) {
+    const prefix = allStyles[0].split(' ')[0]; // Domestic or Foreign
     const currentByStyle = {};
     const postByStyle = {};
 
     for (const acct of accounts) {
       for (const h of acct.holdings) {
         if (allStyles.includes(h.style)) {
-          currentByStyle[h.style] = (currentByStyle[h.style] || 0) + getMarketValue(h);
-          postByStyle[h.style] = (postByStyle[h.style] || 0) + getPostValue(h);
+          // A model fund counts by what it holds, any other holding by its one style
+          const mix = FUND_MIXES[canonicalTicker(h.ticker)];
+          const parts = mix ? Object.entries(mix).map(([box, share]) => [`${prefix} ${box}`, share]) : [[h.style, 1]];
+          for (const [style, share] of parts) {
+            currentByStyle[style] = (currentByStyle[style] || 0) + getMarketValue(h) * share;
+            postByStyle[style] = (postByStyle[style] || 0) + getPostValue(h) * share;
+          }
         }
       }
     }
 
     // Split Blend 50/50 into Value and Growth
-    const prefix = allStyles[0].split(' ')[0]; // Domestic or Foreign
     for (const cap of caps) {
       const blendKey = `${prefix} ${cap} Blend`;
       const valueKey = `${prefix} ${cap} Value`;
@@ -465,19 +477,11 @@ export function getCapitalizationData(allAccounts, targetProfile, customSecuriti
     const currentTotal = outputStyles.reduce((s, st) => s + (currentByStyle[st] || 0), 0);
     const postTotal = outputStyles.reduce((s, st) => s + (postByStyle[st] || 0), 0);
 
-    // Cap split: Large 50%, Mid 30%, Small 20%
-    // Within each: Value 60%, Growth 40% — reflects the March 2026 model's
-    // dedicated value sleeves (22% of domestic equity, 20% of foreign;
-    // core All Cap counted 50/50 ≈ 61/39 & 60/40, advisor rounded both to
-    // 60/40 on 2026-07-29)
-    const capSplit = { Large: 0.5, Mid: 0.3, Small: 0.2 };
-    const styleSplit = { Value: 0.6, Growth: 0.4 };
-
+    // Targets: the model's core and value funds, each by what it really holds
+    // (advisor decision 2026-12-22, replacing a typed 50/30/20 and 60/40)
     const rows = outputStyles.map(style => {
-      const parts = style.split(' ');
-      const cap = parts[1]; // Large/Mid/Small
-      const valStyle = parts[2]; // Value/Growth
-      const targetPct = sectionTarget * capSplit[cap] * styleSplit[valStyle];
+      const box = style.replace(`${prefix} `, '');
+      const targetPct = (sectionTarget - valueTarget) * FUND_MIXES[coreFund][box] + valueTarget * FUND_MIXES[valueFund][box];
 
       const currentDollar = currentByStyle[style] || 0;
       const postDollar = postByStyle[style] || 0;
@@ -512,8 +516,8 @@ export function getCapitalizationData(allAccounts, targetProfile, customSecuriti
   const domesticTarget = targetProfile['Domestic'] || 0;
   const foreignTarget = targetProfile['Foreign'] || 0;
 
-  const domestic = calcSection(domesticAllStyles, domesticOutputStyles, domesticTarget);
-  const foreign = calcSection(foreignAllStyles, foreignOutputStyles, foreignTarget);
+  const domestic = calcSection(domesticAllStyles, domesticOutputStyles, domesticTarget, targetProfile['Domestic Value'] || 0, 'DFAU', 'DXUV');
+  const foreign = calcSection(foreignAllStyles, foreignOutputStyles, foreignTarget, targetProfile['Foreign Value'] || 0, 'DFAI', 'DXIV');
 
   // Recompute all percentages relative to total equity (not full portfolio)
   const currentEquityTotal = domestic.currentTotal + foreign.currentTotal;
@@ -521,20 +525,10 @@ export function getCapitalizationData(allAccounts, targetProfile, customSecuriti
   const equityTargetTotal = domesticTarget + foreignTarget;
 
   function applyEquityPcts(section, sectionTarget) {
-    // Keep in sync with calcSection above (60/40 Value/Growth per the
-    // March 2026 model's value tilt)
-    const capSplit = { Large: 0.5, Mid: 0.3, Small: 0.2 };
-    const styleSplit = { Value: 0.6, Growth: 0.4 };
-
     for (const row of section.rows) {
-      const parts = row.fullStyle.split(' ');
-      const cap = parts[1];
-      const valStyle = parts[2];
       row.currentPct = currentEquityTotal > 0 ? row.currentDollar / currentEquityTotal : 0;
       row.postPct = postEquityTotal > 0 ? row.postDollar / postEquityTotal : 0;
-      row.targetPct = equityTargetTotal > 0
-        ? (sectionTarget / equityTargetTotal) * capSplit[cap] * styleSplit[valStyle]
-        : 0;
+      row.targetPct = equityTargetTotal > 0 ? row.targetPct / equityTargetTotal : 0;
       row.difference = row.postPct - row.targetPct;
     }
     section.currentTotalPct = currentEquityTotal > 0 ? section.currentTotal / currentEquityTotal : 0;

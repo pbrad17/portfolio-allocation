@@ -11,8 +11,8 @@
 //     replacing the old High Yield slot (HY now 0% everywhere, standalone)
 //   TIPS verbatim from sheet: 0% for 95/5 through 70/30, enters at 65/35
 //   Municipal Bonds: no target of its own - rolls into Investment Grade
-// The value-tilt within equity (22% domestic / 20% foreign) drives the
-// Capitalization tab Value/Growth target split (60/40, see calculations.js).
+// The Capitalization tab's targets weight each fund's real mix by these rows
+// (fundMixes.js, see calculations.js).
 export const TARGET_PROFILES = {
   "100/0": {
     "Domestic": 0.62, "Domestic Value": 0.1364, "Foreign": 0.25, "Foreign Value": 0.05, "Emerging Markets": 0.08,

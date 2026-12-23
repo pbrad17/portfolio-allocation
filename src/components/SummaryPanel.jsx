@@ -4,6 +4,7 @@ import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName, summarySections } from '../data/styleMapping';
 import { getSummaryData, getSectionTotal, getGainSummary, getClassificationGaps, getExcludedNote } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
+import { moveKey } from '../utils/moveKey';
 import PieChartWidget from './PieChartWidget';
 import ColumnsPopover, { loadColumnState, saveColumnState } from './ColumnsPopover';
 
@@ -91,22 +92,10 @@ export default function SummaryPanel() {
       hidden: prev.hidden.includes(key) ? prev.hidden.filter(k => k !== key) : [...prev.hidden, key],
     }));
   };
-  const moveColumn = (key, direction) => {
-    setColState(prev => {
-      const order = [...prev.order];
-      const idx = order.indexOf(key);
-      const target = idx + direction;
-      if (idx < 0 || target < 0 || target >= order.length) return prev;
-      [order[idx], order[target]] = [order[target], order[idx]];
-      return { ...prev, order };
-    });
-  };
+  const moveColumn = (key, toKey) => setColState(prev => ({ ...prev, order: moveKey(prev.order, key, toKey) }));
   const resetColumns = () => setColState({ order: [...DEFAULT_ORDER], hidden: [] });
 
-  const popoverColumns = [
-    { key: 'category', label: 'Category', locked: true },
-    ...colState.order.map(k => ({ key: k, label: COLUMNS_BY_KEY[k].label })),
-  ];
+  const popoverColumns = colState.order.map(k => COLUMNS_BY_KEY[k]);
 
   const { rows, total, overallTotal } = useMemo(
     () => getSummaryData(accounts, targetProfile, customSecurities, summaryView),
@@ -175,7 +164,7 @@ export default function SummaryPanel() {
           <ColumnsPopover
             columns={popoverColumns}
             hidden={colState.hidden}
-            reorderable={true}
+            lockedLabel="Category"
             onToggle={toggleColumn}
             onMove={moveColumn}
             onReset={resetColumns}

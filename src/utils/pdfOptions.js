@@ -60,6 +60,7 @@ export function loadPdfOptions(defaults) {
     includeCapColumns: mergeToggles(defaults.includeCapColumns, stored.includeCapColumns),
     sectionOrder: mergeOrder(defaults.sectionOrder, stored.sectionOrder),
     summaryColOrder: mergeOrder(defaults.summaryColOrder, stored.summaryColOrder),
+    capColOrder: mergeOrder(defaults.capColOrder, stored.capColOrder),
   };
 }
 

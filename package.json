@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "update-styles": "node scripts/update-stock-styles.mjs",
+    "update-styles": "node scripts/update-stock-styles.mjs && node scripts/update-fund-mixes.mjs",
     "verify": "npm run build && npm run test && npm run e2e"
   },
   "dependencies": {

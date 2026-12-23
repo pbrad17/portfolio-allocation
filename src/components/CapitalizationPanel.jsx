@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName } from '../data/styleMapping';
-import { getCapitalizationData, getExcludedNote, isEquityHolding } from '../utils/calculations';
+import { CAP_TARGET_NOTE, getCapitalizationData, getExcludedNote, isEquityHolding } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
+import { moveKey } from '../utils/moveKey';
 import ColumnsPopover, { loadColumnState, saveColumnState } from './ColumnsPopover';
 
 const CAP_GROUPS = [
@@ -12,28 +13,21 @@ const CAP_GROUPS = [
   { label: 'Small', indices: [4, 5] },
 ];
 
-// Widths are relative weights (out of 100 when all columns are visible);
-// they are proportionally renormalized across whichever columns are visible.
+// Widths in pixels: a table is only as wide as its visible columns, so hiding
+// some brings the rest together instead of spreading them across the page.
 const COLUMNS = [
-  { key: 'style',         label: 'Style',        width: 18, align: 'left',  fmt: (r) => r.style },
-  { key: 'currentDollar', label: 'Current $',     width: 12, align: 'right', fmt: (r) => formatCurrency(r.currentDollar) },
-  { key: 'currentPct',    label: 'Current %',     width: 11, align: 'right', fmt: (r) => formatPercent(r.currentPct) },
-  { key: 'changeDollar',  label: 'Change $',      width: 12, align: 'right', fmt: (r) => formatCurrency(r.changeDollar) },
-  { key: 'postDollar',    label: 'Post $',        width: 12, align: 'right', fmt: (r) => formatCurrency(r.postDollar) },
-  { key: 'postPct',       label: 'Post %',        width: 11, align: 'right', fmt: (r) => formatPercent(r.postPct) },
-  { key: 'targetPct',     label: 'Target %',      width: 11, align: 'right', fmt: (r) => formatPercent(r.targetPct) },
-  { key: 'difference',    label: 'Difference %',  width: 13, align: 'right', fmt: (r) => formatPercent(r.difference) },
+  { key: 'style',         label: 'Style',        width: 130, align: 'left',  fmt: (r) => r.style },
+  { key: 'currentDollar', label: 'Current $',     width: 120, align: 'right', fmt: (r) => formatCurrency(r.currentDollar) },
+  { key: 'currentPct',    label: 'Current %',     width: 100, align: 'right', fmt: (r) => formatPercent(r.currentPct) },
+  { key: 'changeDollar',  label: 'Change $',      width: 120, align: 'right', fmt: (r) => formatCurrency(r.changeDollar) },
+  { key: 'postDollar',    label: 'Post $',        width: 120, align: 'right', fmt: (r) => formatCurrency(r.postDollar) },
+  { key: 'postPct',       label: 'Post %',        width: 90, align: 'right', fmt: (r) => formatPercent(r.postPct) },
+  { key: 'targetPct',     label: 'Target %',      width: 95, align: 'right', fmt: (r) => formatPercent(r.targetPct) },
+  { key: 'difference',    label: 'Difference %',  width: 115, align: 'right', fmt: (r) => formatPercent(r.difference) },
 ];
-const TOGGLEABLE_KEYS = COLUMNS.filter(c => c.key !== 'style').map(c => c.key);
+const COLUMNS_BY_KEY = Object.fromEntries(COLUMNS.map(c => [c.key, c]));
+const DEFAULT_ORDER = COLUMNS.filter(c => c.key !== 'style').map(c => c.key);
 const STORAGE_KEY = 'bp-cap-columns';
-
-// Same proportional re-spread as PdfPanel's getVisibleCapCols: hidden columns'
-// width is redistributed across the visible ones.
-function getVisibleColumns(hidden) {
-  const visible = COLUMNS.filter(c => c.key === 'style' || !hidden.includes(c.key));
-  const totalW = visible.reduce((s, c) => s + c.width, 0);
-  return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
-}
 
 function diffColorClass(value) {
   if (value > 0.0001) return 'text-positive';
@@ -62,11 +56,12 @@ function sumGroup(rows, indices) {
 function CapTable({ title, section, showZeroRows, columns }) {
   const allRows = section.rows;
   const numCols = columns.length;
+  const width = columns.reduce((s, c) => s + c.width, 0);
 
   return (
-    <div className="mb-8">
+    <div className="max-w-full overflow-x-auto" style={{ width }}>
       <h3 className="text-lg font-semibold text-accent mb-2 border-b border-steel-blue pb-1">{title}</h3>
-      <table className="w-full" style={{ tableLayout: 'fixed' }}>
+      <table className="table-fixed" style={{ width }}>
         <colgroup>
           {columns.map(col => (
             <col key={col.key} style={{ width: col.width }} />
@@ -146,22 +141,26 @@ export default function CapitalizationPanel() {
   const targetProfile = TARGET_PROFILES[assumptions.targetProfile] || {};
   const [scope, setScope] = useState('managed');
 
-  const [hidden, setHidden] = useState(() => loadColumnState(STORAGE_KEY, TOGGLEABLE_KEYS).hidden);
+  const [colState, setColState] = useState(() => loadColumnState(STORAGE_KEY, DEFAULT_ORDER, { withOrder: true }));
   useEffect(() => {
-    saveColumnState(STORAGE_KEY, { hidden });
-  }, [hidden]);
+    saveColumnState(STORAGE_KEY, colState);
+  }, [colState]);
 
-  const visibleColumns = useMemo(() => getVisibleColumns(hidden), [hidden]);
+  const visibleColumns = useMemo(
+    () => ['style', ...colState.order.filter(k => !colState.hidden.includes(k))].map(k => COLUMNS_BY_KEY[k]),
+    [colState]
+  );
 
   const toggleColumn = (key) => {
-    setHidden(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
+    setColState(prev => ({
+      ...prev,
+      hidden: prev.hidden.includes(key) ? prev.hidden.filter(k => k !== key) : [...prev.hidden, key],
+    }));
   };
-  const resetColumns = () => setHidden([]);
+  const moveColumn = (key, toKey) => setColState(prev => ({ ...prev, order: moveKey(prev.order, key, toKey) }));
+  const resetColumns = () => setColState({ order: [...DEFAULT_ORDER], hidden: [] });
 
-  const popoverColumns = [
-    { key: 'style', label: 'Style', locked: true },
-    ...COLUMNS.filter(c => c.key !== 'style').map(c => ({ key: c.key, label: c.label })),
-  ];
+  const popoverColumns = colState.order.map(k => COLUMNS_BY_KEY[k]);
 
   const scopedAccounts = useMemo(
     () => scope === 'managed' ? accounts.filter(a => a.managed !== false) : accounts,
@@ -207,22 +206,28 @@ export default function CapitalizationPanel() {
           </label>
           <ColumnsPopover
             columns={popoverColumns}
-            hidden={hidden}
-            reorderable={false}
+            lockedLabel="Style"
+            hidden={colState.hidden}
             onToggle={toggleColumn}
+            onMove={moveColumn}
             onReset={resetColumns}
           />
         </div>
       </div>
 
-      <p className="text-xs text-text-primary/50 -mt-2 mb-4">
+      <p className="text-xs text-text-primary/50 -mt-2 mb-4 max-w-5xl">
         Percentages on this page are shares of <span className="text-text-primary/80">style-boxed equity</span> —
-        the U.S. and International size / value-growth grid — not of the whole portfolio.
+        the U.S. and International size / value-growth grid — not of the whole portfolio. {CAP_TARGET_NOTE}
       </p>
 
-      <CapTable title="U.S. Equity" section={domestic} showZeroRows={showZeroRows} columns={visibleColumns} />
-      <CapTable title="International Equity" section={foreign} showZeroRows={showZeroRows} columns={visibleColumns} />
-      <CapTable title="Combined Equity" section={combined} showZeroRows={showZeroRows} columns={visibleColumns} />
+      {/* U.S. and International stay side by side, wrapping together under Combined */}
+      <div className="flex flex-wrap gap-x-10 gap-y-8 mb-8">
+        <CapTable title="Combined Equity" section={combined} showZeroRows={showZeroRows} columns={visibleColumns} />
+        <div className="flex flex-wrap gap-x-10 gap-y-8 max-w-full">
+          <CapTable title="U.S. Equity" section={domestic} showZeroRows={showZeroRows} columns={visibleColumns} />
+          <CapTable title="International Equity" section={foreign} showZeroRows={showZeroRows} columns={visibleColumns} />
+        </div>
+      </div>
 
       <CoverageNote coverage={coverage} />
       {getExcludedNote(scopedAccounts, isEquityHolding) && (

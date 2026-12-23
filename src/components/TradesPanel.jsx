@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { getTradeList } from '../utils/tradeList';
 import { getGainSummary } from '../utils/calculations';
@@ -30,7 +30,7 @@ function Gain({ trade, sheltered }) {
   );
 }
 
-function AccountTrades({ account }) {
+function AccountTrades({ account, trades }) {
   const short = account.cashAfter < -1;
   return (
     <section className="bg-dark-bg rounded-lg border border-border shadow-[var(--panel-shadow)] overflow-hidden">
@@ -59,7 +59,7 @@ function AccountTrades({ account }) {
             </tr>
           </thead>
           <tbody>
-            {account.trades.map(t => (
+            {trades.map(t => (
               <tr key={t.id} className="border-b border-border-light last:border-0">
                 <td className={`px-3 py-1.5 font-semibold ${t.side === 'sell' ? 'text-negative' : 'text-positive'}`}>
                   {t.side === 'sell' ? (t.full ? 'Sell All' : 'Sell') : 'Buy'}
@@ -92,6 +92,8 @@ export default function TradesPanel() {
   const { accounts, assumptions } = useAppContext();
   const list = useMemo(() => getTradeList(accounts, assumptions.asOfDate), [accounts, assumptions.asOfDate]);
   const gains = useMemo(() => getGainSummary(accounts, assumptions.asOfDate).taxable, [accounts, assumptions.asOfDate]);
+  const [side, setSide] = useState('all');
+  const count = s => list.accounts.reduce((n, a) => n + a.trades.filter(t => t.side === s).length, 0);
   const missingBasis = list.accounts.flatMap(a => a.trades).filter(t => t.gainUnknown).length;
 
   if (list.tradeCount === 0) {
@@ -141,7 +143,34 @@ export default function TradesPanel() {
         />
       </section>
 
-      {list.accounts.map(a => <AccountTrades key={a.id} account={a} />)}
+      <div className="flex w-fit rounded border border-border overflow-hidden" role="group" aria-label="Show Trades">
+        {[
+          { key: 'all', label: `All (${list.tradeCount})` },
+          { key: 'sell', label: `Sells (${count('sell')})` },
+          { key: 'buy', label: `Buys (${count('buy')})` },
+        ].map(({ key, label }) => (
+          <button
+            key={key}
+            onClick={() => setSide(key)}
+            aria-pressed={side === key}
+            className={`px-4 py-1.5 text-sm transition-colors ${
+              side === key
+                ? 'bg-steel-blue/30 text-accent font-semibold'
+                : 'bg-dark-bg text-text-primary/60 hover:text-text-primary hover:bg-alt-bg'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {side !== 'all' && count(side) === 0 && (
+        <p className="text-sm text-text-primary/60">No {side}s proposed.</p>
+      )}
+      {list.accounts.map(a => {
+        const trades = side === 'all' ? a.trades : a.trades.filter(t => t.side === side);
+        return trades.length > 0 && <AccountTrades key={a.id} account={a} trades={trades} />;
+      })}
     </div>
   );
 }
