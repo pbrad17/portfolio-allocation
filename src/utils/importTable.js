@@ -40,6 +40,16 @@ const SKIP_TICKER_VALUES = new Set([...TOTAL_LABELS, 'pending activity', 'symbol
 // Schwab reports the cash balance as a label with only a market value
 const CASH_ROW_RE = /^cash (&|and) cash investments?$/i;
 
+// Advisor Center instead reports it in a totals block above the header row:
+// a row of labels with the amounts on the row beneath.
+function preambleAmount(rows, headerRowIndex, labelRe) {
+  for (let r = 0; r < headerRowIndex - 1; r++) {
+    const col = (rows[r] || []).findIndex(cell => labelRe.test(cellToText(cell).trim()));
+    if (col >= 0) return parseNumberCell(rows[r + 1][col]);
+  }
+  return 0;
+}
+
 // Schwab Advisor Center heads the ticker column "Symbol/CUSIP" (bonds carry a
 // CUSIP there). Reduce any symbol-and-CUSIP header to its symbol half.
 function headerText(cell) {
@@ -171,7 +181,9 @@ export function tableToAccounts(rows, defaultAccountName) {
   const groups = new Map(); // account name -> holdings[]
   const warnings = [];
   let importedValue = 0;
-  let reportedTotal = null;
+  const accountTotal = preambleAmount(rows, headerRowIndex, /^total account value$/i);
+  const cashTotal = preambleAmount(rows, headerRowIndex, /^total cash (&|and) cash investments?$/i);
+  let reportedTotal = accountTotal || null;
 
   for (let r = headerRowIndex + 1; r < rows.length; r++) {
     const row = rows[r] || [];
@@ -239,6 +251,22 @@ export function tableToAccounts(rows, defaultAccountName) {
       defaultAccountName;
     if (!groups.has(acctName)) groups.set(acctName, []);
     groups.get(acctName).push(holding);
+  }
+
+  // Add the cash only if that brings the rows closer to the account's total:
+  // a cash or money market row may already hold it.
+  if (cashTotal && (!accountTotal
+    || Math.abs(importedValue + cashTotal - accountTotal) < Math.abs(importedValue - accountTotal))) {
+    if (groups.size > 1) {
+      warnings.push(`Cash of ${formatCurrency(cashTotal)} was not imported: the file does not say which account holds it.`);
+    } else {
+      const [acctName = defaultAccountName] = groups.keys();
+      groups.set(acctName, [{
+        ticker: '$$$$', securityName: 'Cash', style: 'Cash', quantity: cashTotal, price: 1,
+        costBasis: 0, acquiredDate: '', proposedChange: 0,
+      }, ...(groups.get(acctName) || [])]);
+      importedValue += cashTotal;
+    }
   }
 
   const accounts = [];

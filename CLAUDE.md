@@ -96,7 +96,9 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   are tied out to the custodian's own market value (never stored): bonds
   quoted per $100 of face are saved as face/100 units (with no market value to
   check, a CUSIP held in the thousands near par is read that way, with a warning), the `Cash & Cash
-  Investments` row becomes `$$$$`, and any money that was skipped or
+  Investments` row becomes `$$$$` (Advisor Center has no such row: its cash is
+  read from the totals block above the header, and added only if that brings
+  the rows closer to Total Account Value), and any money that was skipped or
   disagrees comes back in `warnings`, which SessionControls shows BEFORE the
   import lands. This app's own exports are exempt (their Market Value is
   computed). `importAccounts` runs `classifyImported` (sessionLookup.js) so a

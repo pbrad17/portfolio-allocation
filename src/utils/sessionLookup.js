@@ -13,6 +13,10 @@
 
 import { TICKER_DB } from '../data/tickerDb';
 
+// Schwab's symbol for every private investment: it identifies none of them, so
+// these match on name as well.
+const NO_SYMBOL = 'NO NUMBER';
+
 /**
  * Find the holding to autofill from.
  *
@@ -25,9 +29,10 @@ import { TICKER_DB } from '../data/tickerDb';
  * @param accounts          all session accounts
  * @param ticker            ticker being resolved (case/whitespace insensitive)
  * @param excludeHoldingId  id of the row being edited — never its own source
+ * @param securityName      needed only to match a "NO NUMBER" holding
  * @returns { securityName, style, price } or null
  */
-export function findSessionHolding(accounts, ticker, excludeHoldingId) {
+export function findSessionHolding(accounts, ticker, excludeHoldingId, securityName) {
   const t = ticker?.toUpperCase().trim();
   if (!t || !Array.isArray(accounts)) return null;
 
@@ -36,6 +41,7 @@ export function findSessionHolding(accounts, ticker, excludeHoldingId) {
       if (excludeHoldingId != null && h.id === excludeHoldingId) continue;
       if (h.ticker?.toUpperCase().trim() !== t) continue;
       if (!h.securityName && !h.style) continue;
+      if (t === NO_SYMBOL && h.securityName?.trim().toUpperCase() !== securityName?.trim().toUpperCase()) continue;
       return {
         securityName: h.securityName || '',
         style: h.style || '',
@@ -65,7 +71,7 @@ export function classifyImported(holding, { accounts, customSecurities, resolved
   if (custom) return { ...holding, securityName: custom.name || holding.securityName, style: `Custom: ${t}` };
 
   const resolved = resolvedSecurities[t];
-  const match = findSessionHolding(accounts, t)
+  const match = findSessionHolding(accounts, t, null, holding.securityName)
     || (resolved && (resolved.override || !TICKER_DB[t])
       ? { securityName: resolved.name, style: resolved.style } : null);
   if (!match) return holding;

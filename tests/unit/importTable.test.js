@@ -174,3 +174,46 @@ describe('bonds in a file with no market value to check against', () => {
     expect(result.warnings).toEqual([]);
   });
 });
+
+describe('Schwab Advisor Center totals block above the header', () => {
+  const block = (total, cash, ...lines) => load(
+    '2 Records exported,,,', 'Positions for Single Account as of 12/22/2026,,,',
+    'Total Account Value,Total Cash & Cash Investments,Total Short Balance,Total Market Value',
+    `"${total}","${cash}",$0.00 ,"$3,000.00 "`,
+    ...lines);
+  const header = 'Symbol/CUSIP,Name,Quantity,Price,Market Value';
+  const vti = 'VTI,Vanguard Total,10,$300.00 ,"$3,000.00 "';
+
+  it('imports the cash as the first row', () => {
+    const result = block('$3,250.50 ', '$250.50 ', header, vti);
+    expect(rows(result)).toHaveLength(2);
+    expect(rows(result)[0]).toMatchObject({ ticker: '$$$$', securityName: 'Cash', style: 'Cash', quantity: 250.5, price: 1 });
+    expect(result.rowCount).toBe(2);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('keeps a margin balance negative', () => {
+    expect(rows(block('$2,500.00 ', '($500.00)', header, vti))[0].quantity).toBe(-500);
+  });
+
+  it('adds no row when there is no cash', () => {
+    expect(rows(block('$3,000.00 ', '$0.00 ', header, vti))).toHaveLength(1);
+  });
+
+  it('does not count cash twice when the rows already include it', () => {
+    const listed = rows(block('$3,250.50 ', '$250.50 ', header, vti, 'Cash & Cash Investments,--,--,--,$250.50 '));
+    expect(listed).toHaveLength(2);
+    const fund = rows(block('$3,250.50 ', '$250.50 ', header, vti, 'SWTXX,Schwab Municipal Money Fund,250.5,$1.00 ,$250.50 '));
+    expect(fund.map(h => h.ticker)).toEqual(['VTI', 'SWTXX']);
+  });
+
+  it('checks the rows against the total account value', () => {
+    expect(block('$9,250.50 ', '$250.50 ', header, vti).warnings.join()).toContain('$9,25');
+  });
+
+  it('says so when several accounts share one cash total', () => {
+    const result = block('$6,250.50 ', '$250.50 ', `Account,${header}`, `One,${vti}`, `Two,${vti}`);
+    expect(rows(result)).toHaveLength(2);
+    expect(result.warnings.join()).toMatch(/cash.*not imported/i);
+  });
+});
