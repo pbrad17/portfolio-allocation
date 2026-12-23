@@ -72,3 +72,19 @@ test('the Trades tab lists proposed changes and downloads them', async ({ page }
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('text=Download trade list')]);
   expect(dl.suggestedFilename()).toMatch(/^Trade List - \d+\.\d+\.\d\d\.csv$/);
 });
+
+test('a Fidelity Positions Open Summary imports untouched, with its tax treatment', async ({ page }) => {
+  const { dialogs } = await boot(page);
+  await dropFiles(page, [file([
+    'Account Ending in,Short Name,Primary Account Holder,Registration,Security ID,Security Description,Market Value,Currency,Quantity,Last Price,Cost',
+    '1234,NICKNAME,"SAMPLE, PAT",Traditional IRA (IRA),VTI,VANGUARD INDEX FDS VANGUARD TOTAL STK MK,"$30,000.00",USD,100.000,$300.00000,"$20,000.00"',
+    '', 'Important Positions Information',
+  ].join('\n'), 'Positions Open Summary for XXXXX1234.csv')]);
+  await expect(page.locator('text=$30,000').first()).toBeVisible();
+  await page.click('nav button:has-text("Accounts")');
+  await expect(page.locator(TICKER(1))).toHaveValue('VTI');
+  await expect(page.locator('text=Traditional IRA ...1234').first()).toBeVisible();
+  await expect(page.locator('select').filter({ hasText: 'Tax-Deferred' }).first()).toHaveValue('deferred');
+  await expect(page.locator('text=SAMPLE, PAT')).toHaveCount(0);
+  expect(dialogs).toEqual([]);
+});

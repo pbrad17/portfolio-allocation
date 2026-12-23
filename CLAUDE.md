@@ -125,6 +125,10 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   each one, named by the single-cell line above it (unless it has an account column); a table with no
   such line comes in as its own account with a warning. `importAccounts` runs `classifyImported` (sessionLookup.js) so a
   fresh export keeps corrected names/styles, then looks up unknown tickers.
+  Fidelity's "Positions Open Summary" heads the ticker "Security ID" (used only when there is no Symbol column) and
+  names accounts by Registration plus last four digits; its cut-off security names give way to TICKER_DB's.
+  Fidelity core cash (a `**` or `(c)` mark, or FDRXX / SPAXX / FZFXX / FCASH in that file) becomes `$$$$`: it is spent
+  directly, while SWVXX, SNSXX and the like must be sold and stay funds (advisor, 2026-12-23).
   `csv.js` (no exceljs in its graph — keep it that way; its
   chunk is 1.7kB vs excel's 940kB) and `excel.js` build on it. Both are
   dynamic imports from `SessionControls.jsx` (Export ▾ / Import ▾ dropdowns,

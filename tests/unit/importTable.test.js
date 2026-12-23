@@ -3,6 +3,8 @@ import { importFromCsv, buildAccountCsv } from '../../src/utils/csv';
 import { exportToExcel, importFromExcel } from '../../src/utils/excel';
 import { tableToAccounts } from '../../src/utils/importTable';
 import { getMarketValue } from '../../src/utils/calculations';
+import { getTradeList } from '../../src/utils/tradeList';
+import { TICKER_DB } from '../../src/data/tickerDb';
 
 const load = (...lines) => importFromCsv(lines.join('\n'), 'Test.csv');
 const rows = result => result.accounts.flatMap(a => a.holdings);
@@ -75,7 +77,7 @@ describe('cash and money market rows', () => {
 
   it('takes a Fidelity money market balance from its value column', () => {
     const [h] = rows(load('Symbol,Description,Quantity,Last Price,Current Value', 'SPAXX**,HELD IN MONEY MARKET,,,"$8,000.00"'));
-    expect(h).toMatchObject({ ticker: 'SPAXX', quantity: 8000, price: 1, style: 'Cash' });
+    expect(h).toMatchObject({ ticker: '$$$$', quantity: 8000, price: 1, style: 'Cash' });
   });
 });
 
@@ -306,5 +308,63 @@ describe('several accounts stacked in one file', () => {
     const csv = (name, ticker) => buildAccountCsv({ name, holdings: [{ ticker, securityName: '', style: '', quantity: 1, price: 10 }] });
     const { accounts } = importFromCsv(csv('A', 'VTI') + csv('B', 'VOO') + csv('A', 'VEA'), 'All.csv');
     expect(accounts.map(a => [a.name, a.holdings.map(h => h.ticker)])).toEqual([['A', ['VTI', 'VEA']], ['B', ['VOO']]]);
+  });
+});
+
+describe('Fidelity "Positions Open Summary" export', () => {
+  const HEAD = 'Account Ending in,Short Name,Primary Account Holder,Registration,Security ID,Security Description,Market Value,Currency,Market Value (Foreign),Currency,Quantity,Last Price,Currency,Last Price (Foreign),Currency,"Today\'s G/L ($)",Total G/L ($),Total G/L (%),Cost,Currency,Cost (Foreign),Currency,% of Total';
+  const line = (number, registration, id, name, value, quantity, price, cost) =>
+    `${number},NICKNAME,"SAMPLE, PAT",${registration},${id},${name},"${value}",USD,,--,"${quantity}",${price},USD,,--,$1.00,-$5.00,-0.10%,"${cost}",USD,,--,10.00%`;
+  const NOTES = ['', 'Important Positions Information', '', '--', '', '"The Security ID marked with a (c) indicates the core investment vehicle, used for trade settlement."'];
+  const VTI = line('1234', 'Traditional IRA (IRA)', 'VTI', 'VANGUARD INDEX FDS VANGUARD TOTAL STK MK', '$30,000.00', '100.000', '$300.00000', '$20,000.00');
+
+  it('reads the ticker, amounts and total cost, and skips the notes below', () => {
+    const { accounts, rowCount, warnings } = load(HEAD, VTI, ...NOTES);
+    expect(rowCount).toBe(1);
+    expect(warnings).toEqual([]);
+    expect(accounts[0].holdings[0]).toMatchObject({ ticker: 'VTI', quantity: 100, price: 300, costBasis: 20000 });
+  });
+
+  it('names the account by its type and last four digits, never the client or nickname', () => {
+    const { accounts } = load(HEAD, VTI,
+      line('5678', 'Traditional IRA (IRA)', 'VTI', 'X', '$300.00', '1.000', '$300.00000', '$200.00'),
+      line('Z12349999', 'Individual (TOD)', 'VTI', 'X', '$300.00', '1.000', '$300.00000', '$200.00'));
+    expect(accounts.map(a => a.name)).toEqual(['Traditional IRA ...1234', 'Traditional IRA ...5678', 'Individual (TOD) ...9999']);
+  });
+
+  it('uses the full fund name in place of the cut-off one, and keeps names it does not know', () => {
+    const [known, unknown] = rows(load(HEAD, VTI, line('1234', 'Individual', 'ZZZZQ', 'SAMPLE GROWTH FUND', '$10.00', '1.000', '$10.00000', '$9.00')));
+    expect(known.securityName).toBe(TICKER_DB.VTI.name);
+    expect(unknown.securityName).toBe('Sample Growth Fund');
+  });
+
+  // Core cash is spendable at once; other money funds have to be sold first
+  it.each(['FDRXX', 'SPAXX', 'FZFXX', 'FCASH', 'FDRXX(c)', 'QPIFQ (c)', 'FDRXX**'])('brings core cash "%s" in as the cash row, like Schwab cash', id => {
+    const [h] = rows(load(HEAD, line('1234', 'Individual', id, 'FIDELITY GOVERNMENT CASH RESERVES', '$500.00', '500.000', '$1.00000', '$500.00')));
+    expect(h).toMatchObject({ ticker: '$$$$', securityName: 'Cash', style: 'Cash', quantity: 500, price: 1, costBasis: 0 });
+  });
+
+  it('counts core cash as money available for trades, and never as an order', () => {
+    const { accounts } = load(HEAD, VTI, line('1234', 'Traditional IRA (IRA)', 'FDRXX', 'FIDELITY GOVERNMENT CASH RESERVES', '$500.00', '500.000', '$1.00000', '$500.00'));
+    accounts[0].holdings[0].proposedChange = 400;
+    accounts[0].holdings[1].proposedChange = -400;
+    const [account] = getTradeList(accounts, '2026-12-23').accounts;
+    expect(account.trades.map(t => t.ticker)).toEqual(['VTI']);
+    expect(account.cashAfter).toBe(100);
+  });
+
+  it.each(['SWVXX', 'SNSXX', 'FZDXX'])('keeps the money market fund %s as a fund', id => {
+    const [h] = rows(load(HEAD, line('1234', 'Individual', id, 'SAMPLE MONEY MARKET FUND', '$500.00', '500.000', '$1.00000', '$500.00')));
+    expect(h).toMatchObject({ ticker: id, style: 'Cash' });
+  });
+
+  it('stores a bond priced per $100 of face at its market value', () => {
+    const [h] = rows(load(HEAD, line('1234', 'Individual', '13063DGB8', 'CALIFORNIA ST 5% 2031', '$50,750.00', '50,000.000', '$101.50000', '$50,000.00')));
+    expect(getMarketValue(h)).toBeCloseTo(50750, 2);
+  });
+
+  it('still prefers a Symbol column when a file has both', () => {
+    const [h] = rows(load('Security ID,Symbol,Quantity,Price', '922908769,VTI,10,300'));
+    expect(h.ticker).toBe('VTI');
   });
 });

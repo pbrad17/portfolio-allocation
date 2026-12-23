@@ -252,7 +252,7 @@ export default function SessionControls() {
 
       if (merged.accounts.length === 0) {
         alert(
-          'No holdings found. The importer needs a header row with a "Ticker", "Symbol" or "Symbol/CUSIP" column ' +
+          'No holdings found. The importer needs a header row with a "Ticker", "Symbol", "Symbol/CUSIP" or "Security ID" column ' +
           '(plus columns like Quantity/Shares, Price, Cost Basis...). Schwab and Fidelity position ' +
           'exports are supported as-is.' +
           (skippedSheets.length ? ` Sheets checked: ${skippedSheets.join(', ')}` : '')

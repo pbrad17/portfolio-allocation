@@ -33,7 +33,9 @@ export const HEADER_SYNONYMS = {
   acquiredDate:   ['acquired date', 'acquisition date', 'purchase date', 'date acquired', 'acquired', 'open date', 'purchased'],
   proposedChange: ['proposed change', 'change', 'proposed'],
   accountName:    ['account', 'account name'],
-  accountNumber:  ['account number', 'account #', 'acct number'],
+  accountNumber:  ['account number', 'account #', 'acct number', 'account ending in'],
+  // Fidelity's "Positions Open Summary" gives the kind of account, not a name
+  registration:   ['registration'],
 };
 
 // Row labels that are not holdings (totals, custodian noise)
@@ -42,6 +44,12 @@ const SKIP_TICKER_VALUES = new Set([...TOTAL_LABELS, 'pending activity', 'symbol
 
 // Schwab reports the cash balance as a label with only a market value
 const CASH_ROW_RE = /^cash (&|and) cash investments?$/i;
+
+// Fidelity reports it as the account's core fund, marked "SPAXX**" or
+// "SPAXX(c)", or not marked at all in its Positions Open Summary. Unlike other
+// money market funds it is spent directly, with nothing to sell first.
+const CORE_MARK_RE = /\s*(\*+|\(C\))$/;
+const CORE_CASH = new Set(['FDRXX', 'SPAXX', 'FZFXX', 'FCASH']);
 
 // Advisor Center instead reports it in a totals block above the header row:
 // a row of labels with the amounts on the row beneath.
@@ -133,6 +141,15 @@ export function parseDateCell(v) {
   return `${y}-${m}-${day}`;
 }
 
+const lastFour = number => number.replace(/[^a-z\d]/gi, '').slice(-4);
+
+// "Traditional IRA (IRA)", "1234" -> "Traditional IRA ...1234". The code in
+// brackets goes only when it repeats a word already there.
+function registrationName(cell, number) {
+  const type = cellToText(cell).trim().replace(/\b(\w+)\b(.*?)\s*\(\1\)$/i, '$1$2');
+  return type && number ? `${type} ...${lastFour(number)}` : type;
+}
+
 // Which column holds what, if this row were the header
 function columnsOf(row) {
   const colMap = {};
@@ -145,6 +162,12 @@ function columnsOf(row) {
       }
     }
   });
+  // Fidelity heads its ticker column "Security ID"; elsewhere that can be a
+  // CUSIP, so it only counts when the row has no Symbol or Ticker column.
+  if (colMap.ticker == null) {
+    const idx = (row || []).findIndex(cell => headerText(cell) === 'security id');
+    if (idx >= 0) colMap.ticker = idx;
+  }
   return colMap;
 }
 
@@ -235,12 +258,13 @@ export function tableToAccounts(rows, defaultAccountName) {
     const row = rows[r] || [];
     const get = (field) => (colMap[field] != null ? row[colMap[field]] : null);
 
-    // Fidelity money markets export as "SPAXX**" — strip marker asterisks
-    let rawTicker = canonicalTicker(cellToText(get('ticker')).trim().toUpperCase().replace(/\*+$/, ''));
+    const symbol = cellToText(get('ticker')).trim().toUpperCase();
+    let rawTicker = canonicalTicker(symbol.replace(CORE_MARK_RE, ''));
+    const coreCash = rawTicker && (CORE_MARK_RE.test(symbol) || (colMap.registration != null && CORE_CASH.has(rawTicker)));
     let name = cellToText(get('securityName')).trim();
     if (!rawTicker && !name) continue;
     const marketValue = parseNumberCell(get('marketValue'));
-    if (CASH_ROW_RE.test(rawTicker || name)) {
+    if (coreCash || CASH_ROW_RE.test(rawTicker || name)) {
       rawTicker = '$$$$';
       name = 'Cash';
     }
@@ -260,14 +284,15 @@ export function tableToAccounts(rows, defaultAccountName) {
     let securityName = properName(name, rawTicker);
     const dbEntry = TICKER_DB[rawTicker];
     if (dbEntry) {
-      if (!securityName) securityName = dbEntry.name;
+      // Fidelity's summary cuts long names off ("CORE FIXED INCOM")
+      if (!securityName || colMap.registration != null) securityName = dbEntry.name;
       if (!style) style = dbEntry.style;
     }
     if (!style && /\bmoney market\b/i.test(securityName)) style = 'Cash';
 
     const amounts = normalizeAmounts(
       parseNumberCell(get('quantity')), parseNumberCell(get('price')), marketValue, style === 'Cash');
-    const costBasis = parseNumberCell(get('costBasis'));
+    const costBasis = coreCash ? 0 : parseNumberCell(get('costBasis'));
     const faceAmount = !ownExport && !marketValue && isFaceAmount(rawTicker, amounts.quantity, amounts.price, costBasis);
     if (faceAmount) amounts.quantity /= 100;
     const value = amounts.quantity * amounts.price;
@@ -293,7 +318,7 @@ export function tableToAccounts(rows, defaultAccountName) {
     // can share a name. Shown by Account Name where there is one (Fidelity
     // carries both); fall back to the sheet/file-derived default.
     const number = cellToText(get('accountNumber')).trim();
-    const acctName = cellToText(get('accountName')).trim() || number || defaultAccountName;
+    const acctName = cellToText(get('accountName')).trim() || registrationName(get('registration'), number) || number || defaultAccountName;
     const key = number || acctName;
     if (!groups.has(key)) groups.set(key, { name: acctName, number, holdings: [] });
     groups.get(key).holdings.push(holding);
@@ -321,7 +346,7 @@ export function tableToAccounts(rows, defaultAccountName) {
   const names = [...groups.values()].map(g => g.name);
   for (const { name, number, holdings } of groups.values()) {
     const repeated = names.filter(n => n === name).length > 1;
-    accounts.push({ name: repeated && number ? `${name} ...${number.replace(/[^a-z\d]/gi, '').slice(-4)}` : name, managed: true, holdings });
+    accounts.push({ name: repeated && number ? `${name} ...${lastFour(number)}` : name, managed: true, holdings });
     rowCount += holdings.length;
   }
   // The lines above the holdings may give the account number. Only used to
