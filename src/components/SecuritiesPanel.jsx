@@ -9,6 +9,8 @@ import {
   getUnrealizedGain, getRealizedGain, getGainSummary, hasKnownBasis, isLongTerm,
 } from '../utils/calculations';
 import { formatCurrency, formatPercent, parseAmount } from '../utils/formatting';
+import { termSplit, termTag } from '../utils/gainTerms';
+import NoteField from './NoteField';
 import { isFetchableTicker } from '../utils/expenses';
 import { canonicalTicker } from '../utils/ticker';
 import { isCashTicker } from '../utils/householdPositions';
@@ -79,7 +81,7 @@ const HOLDING_COLS = [
   { label: 'Proposed Change', width: '130px', align: 'right', sort: h => h.proposedChange || 0, numeric: true },
   { label: 'Post Value',      width: '110px', align: 'right', sort: h => getPostValue(h), numeric: true },
   { label: '% of Acct',       width: '72px',  align: 'right', sort: h => getPostValue(h), numeric: true },
-  { label: '', key: 'actions', width: '240px', align: 'left' },
+  { label: '', key: 'actions', width: '272px', align: 'left' },
 ];
 
 // Freshness dot next to the price input. No entry in quoteStatus = the price
@@ -128,6 +130,7 @@ const EYE = 'M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10ZM12.3 10a2.3 2
 const ICONS = {
   eye: stroke(EYE),
   eyeOff: stroke(`${EYE}M3.5 16.5l13-13`),
+  note: stroke('M4 3.5h12v9l-4 4H4zM12 16.5v-4h4M7 7.5h6M7 10.5h3'),
   sparkle: <path d="M15.98 1.804a1 1 0 0 0-1.96 0l-.24 1.192a1 1 0 0 1-.784.784l-1.192.238a1 1 0 0 0 0 1.962l1.192.238a1 1 0 0 1 .784.785l.238 1.192a1 1 0 0 0 1.962 0l.238-1.192a1 1 0 0 1 .785-.785l1.192-.238a1 1 0 0 0 0-1.962l-1.192-.238a1 1 0 0 1-.785-.784l-.238-1.192ZM6.949 5.684a1 1 0 0 0-1.898 0l-.683 2.051a1 1 0 0 1-.633.633l-2.051.683a1 1 0 0 0 0 1.898l2.051.684a1 1 0 0 1 .633.632l.683 2.051a1 1 0 0 0 1.898 0l.683-2.051a1 1 0 0 1 .633-.633l2.051-.683a1 1 0 0 0 0-1.898l-2.051-.683a1 1 0 0 1-.633-.633L6.95 5.684ZM13.949 13.684a1 1 0 0 0-1.898 0l-.184.551a1 1 0 0 1-.632.633l-.551.183a1 1 0 0 0 0 1.898l.551.183a1 1 0 0 1 .633.633l.183.551a1 1 0 0 0 1.898 0l.184-.551a1 1 0 0 1 .632-.633l.551-.183a1 1 0 0 0 0-1.898l-.551-.184a1 1 0 0 1-.633-.632l-.183-.551Z" />,
   up: stroke('M5 12.5l5-5 5 5'),
   down: stroke('M5 7.5l5 5 5-5'),
@@ -198,6 +201,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
   const [notFound, setNotFound] = useState(false);
   const [lookupState, setLookupState] = useState(null); // null | 'loading' | 'composite'
   const [justVerified, setJustVerified] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   // Row is only draggable while the pointer is down on the grip handle, so
   // text selection inside the inputs keeps working normally.
   const [dragReady, setDragReady] = useState(false);
@@ -275,7 +279,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
   const unrealized = getUnrealizedGain(holding);
   // Realized gain is a TAX estimate — suppress it entirely inside sheltered
   // accounts rather than showing a number that has no tax meaning.
-  const realized = sheltered ? null : getRealizedGain(holding, assumptions.asOfDate);
+  const realized = sheltered ? null : getRealizedGain(holding, assumptions.asOfDate, assumptions.assumeLongTerm);
   const unrealizedPct = unrealized != null && holding.costBasis > 0 ? unrealized / holding.costBasis : null;
   const holdingTerm = sheltered ? null : isLongTerm(holding.acquiredDate, assumptions.asOfDate);
   const isCashRow = /^\$+$/.test(ticker || '');
@@ -447,6 +451,17 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
           className="w-full bg-transparent border border-transparent text-text-primary/80 px-2 py-1 rounded text-sm hover:border-border focus:border-accent focus:bg-input-teal/20 focus:outline-none"
           placeholder="Security Name"
         />
+        {(holding.note || noteOpen) && (
+          <NoteField
+            accountId={accountId}
+            holdingId={holding.id}
+            label={ticker || holding.securityName || 'This Holding'}
+            note={holding.note}
+            inPdf={holding.noteInPdf}
+            autoFocus={noteOpen}
+            onDone={() => setNoteOpen(false)}
+          />
+        )}
       </td>
       <td className="px-2 py-1">
         <StyleSelect
@@ -513,13 +528,13 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
               `Unrealized ${unrealized >= 0 ? 'gain' : 'loss'}: ${formatCurrency(unrealized)}` +
               (unrealizedPct != null ? ` (${formatPercent(unrealizedPct)})` : '') +
               (holdingTerm != null ? ` — ${holdingTerm ? 'long-term' : 'short-term'} if sold today` : '') +
-              (realized != null ? `\nProposed sell realizes ≈ ${formatCurrency(realized.amount)} (${realized.term === true ? 'long-term' : realized.term === false ? 'short-term' : 'holding period unknown'})` : '')
+              (realized != null ? `\nProposed sell realizes ≈ ${formatCurrency(realized.amount)} (${realized.assumed ? 'long-term, assumed: no purchase date' : realized.term === true ? 'long-term' : realized.term === false ? 'short-term' : 'holding period unknown'})` : '')
             }
           >
             {formatCurrency(unrealized)}
             {realized != null && (
               <span className="block text-[10px] text-text-primary/50 leading-tight">
-                Sell: {formatCurrency(realized.amount)} {realized.term === true ? 'LT' : realized.term === false ? 'ST' : ''}
+                Sell: {formatCurrency(realized.amount)}{termTag(realized)}
               </span>
             )}
           </span>
@@ -571,6 +586,12 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
               ? 'Excluded from the allocation (Summary, chart, rebalancing). Still counted in this account and on Positions. Click to count it again.'
               : 'Exclude from the allocation (Summary, chart, rebalancing). It stays in this account and on Positions.'}
             icon={holding.excluded ? ICONS.eyeOff : ICONS.eye}
+          />
+          <RowButton
+            onClick={e => (holding.note ? e.currentTarget.closest('tr').querySelector('textarea').focus() : setNoteOpen(true))}
+            tone={`hover:border-steel-blue/50 hover:bg-steel-blue/15 ${holding.note ? 'text-accent' : 'text-steel-blue'}`}
+            title={holding.note ? 'Edit the note on this holding' : 'Add a note: why it is held, set aside, bought or sold'}
+            icon={ICONS.note}
           />
           {rowComplete ? (
             <RowButton
@@ -662,7 +683,7 @@ function AccountTab({ account }) {
   const excludedTotal = getAccountTotal(account.holdings.filter(h => h.excluded));
   const isBalanced = Math.abs(changeTotal) < 0.005;
   const basisTotal = account.holdings.reduce((s, h) => s + (hasKnownBasis(h) ? h.costBasis : 0), 0);
-  const gains = getGainSummary([account], assumptions.asOfDate);
+  const gains = getGainSummary([account], assumptions.asOfDate, assumptions.assumeLongTerm);
   const sheltered = isSheltered(account);
   const taxStatus = getTaxStatus(account);
 
@@ -892,8 +913,7 @@ function AccountTab({ account }) {
                       </span>
                       {' '}in this account
                       {(gains.realizedLT !== 0 || gains.realizedST !== 0) && (
-                        <> ({formatCurrency(gains.realizedLT)} long-term / {formatCurrency(gains.realizedST)} short-term
-                        {gains.realizedUnknownTerm !== 0 ? ` / ${formatCurrency(gains.realizedUnknownTerm)} unknown term` : ''})</>
+                        <> ({termSplit(gains)})</>
                       )}
                       {gains.sellsWithoutBasis > 0 && (
                         <span className="text-negative/80">

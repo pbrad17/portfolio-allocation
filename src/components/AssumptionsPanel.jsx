@@ -133,6 +133,21 @@ export default function AssumptionsPanel() {
             ))}
           </select>
         </div>
+
+        <div>
+          <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!assumptions.assumeLongTerm}
+              onChange={e => update('assumeLongTerm', e.target.checked)}
+              className="accent-accent"
+            />
+            Treat Holdings Without a Purchase Date as Long-Term
+          </label>
+          <p className="text-xs text-text-primary/50 mt-1">
+            For this client's gain estimates. A purchase date on file always wins, so enter one for anything bought within the last year. Gains that rely on this are marked as assumed.
+          </p>
+        </div>
       </div>
 
       {/* Custom Securities Section */}

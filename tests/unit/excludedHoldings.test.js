@@ -53,7 +53,7 @@ describe('a holding excluded from the allocation', () => {
 
 describe('getExcluded', () => {
   it('lists each holding set aside, with its account and amount', () => {
-    expect(getExcluded(household(vacation, h('', 'Cash', 5000, { securityName: 'Escrow', excluded: true })))).toEqual([
+    expect(getExcluded(household(vacation, h('', 'Cash', 5000, { securityName: 'Escrow', excluded: true })))).toMatchObject([
       { ticker: 'SNSXX', name: vacation.securityName || '', account: 'Trust', value: 75000 },
       { ticker: '', name: 'Escrow', account: 'Trust', value: 5000 },
     ]);

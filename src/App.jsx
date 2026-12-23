@@ -12,6 +12,7 @@ import TradesPanel from './components/TradesPanel';
 import PdfPanel from './components/PdfPanel';
 import DatabasePanel from './components/DatabasePanel';
 import ExpensesPanel from './components/ExpensesPanel';
+import NotesPanel from './components/NotesPanel';
 import SessionControls from './components/SessionControls';
 import PieChartWidget from './components/PieChartWidget';
 
@@ -27,6 +28,7 @@ const TAB_GROUPS = [
     { id: 'capitalization', label: 'Capitalization' },
     { id: 'analysis', label: 'Analysis' },
     { id: 'expenses', label: 'Expenses' },
+    { id: 'notes', label: 'Notes' },
   ] },
   { name: 'Output', tabs: [
     { id: 'trades', label: 'Trades' },
@@ -181,6 +183,7 @@ function AppContent() {
         {activeTab === 'analysis' && <AnalysisPanel />}
         {activeTab === 'trades' && <TradesPanel />}
         {activeTab === 'expenses' && <ExpensesPanel />}
+        {activeTab === 'notes' && <NotesPanel />}
         {activeTab === 'pdf' && <PdfPanel />}
         {activeTab === 'database' && <DatabasePanel />}
       </div>

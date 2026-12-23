@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { getTradeList } from '../utils/tradeList';
 import { getGainSummary } from '../utils/calculations';
+import { ASSUMED_NOTE, termTag } from '../utils/gainTerms';
 import { download } from '../utils/download';
 import { formatCurrency, formatDate, formatPrice, formatQuantity, outputFileName } from '../utils/formatting';
 
@@ -22,10 +23,10 @@ function Gain({ trade, sheltered }) {
   if (trade.side === 'buy') return null;
   if (sheltered) return <span className="text-text-primary/50">Not Taxable</span>;
   if (trade.gainUnknown) return <span title="No cost basis entered">{DASH}</span>;
-  const { amount, term } = trade.gain;
+  const { amount } = trade.gain;
   return (
     <span className={amount > 0 ? 'text-positive' : amount < 0 ? 'text-negative' : ''}>
-      {formatCurrency(amount)}{term === true ? ' LT' : term === false ? ' ST' : ''}
+      {formatCurrency(amount)}{termTag(trade.gain)}
     </span>
   );
 }
@@ -70,6 +71,7 @@ function AccountTrades({ account, trades }) {
                   {t.oversold > 0 && (
                     <div className="text-xs text-negative">{formatCurrency(t.oversold)} more than the position holds</div>
                   )}
+                  {t.note && <div className="text-xs text-steel-blue whitespace-pre-line">{t.note}</div>}
                 </td>
                 <td className="px-3 py-1.5 text-right">{formatCurrency(t.amount)}</td>
                 <td className="px-3 py-1.5 text-right">
@@ -90,8 +92,8 @@ function AccountTrades({ account, trades }) {
 
 export default function TradesPanel() {
   const { accounts, assumptions } = useAppContext();
-  const list = useMemo(() => getTradeList(accounts, assumptions.asOfDate), [accounts, assumptions.asOfDate]);
-  const gains = useMemo(() => getGainSummary(accounts, assumptions.asOfDate).taxable, [accounts, assumptions.asOfDate]);
+  const list = useMemo(() => getTradeList(accounts, assumptions.asOfDate, assumptions.assumeLongTerm), [accounts, assumptions.asOfDate, assumptions.assumeLongTerm]);
+  const gains = useMemo(() => getGainSummary(accounts, assumptions.asOfDate, assumptions.assumeLongTerm).taxable, [accounts, assumptions.asOfDate, assumptions.assumeLongTerm]);
   const [side, setSide] = useState('all');
   const count = s => list.accounts.reduce((n, a) => n + a.trades.filter(t => t.side === s).length, 0);
   const missingBasis = list.accounts.flatMap(a => a.trades).filter(t => t.gainUnknown).length;
@@ -171,6 +173,7 @@ export default function TradesPanel() {
         const trades = side === 'all' ? a.trades : a.trades.filter(t => t.side === side);
         return trades.length > 0 && <AccountTrades key={a.id} account={a} trades={trades} />;
       })}
+      {list.accounts.some(a => a.trades.some(t => t.gain?.assumed)) && <p className="text-xs text-text-primary/50">{ASSUMED_NOTE}</p>}
     </div>
   );
 }

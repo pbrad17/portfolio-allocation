@@ -11,12 +11,12 @@ import { isManagedAccount } from './ticker';
 // so a share count would mislead
 const CUSIP_RE = /^(?=.*\d)[A-Z0-9]{9}$/;
 
-function toTrade(holding, account, asOf) {
+function toTrade(holding, account, asOf, assumeLongTerm) {
   const change = holding.proposedChange;
   const value = getMarketValue(holding);
   const amount = Math.abs(change);
   const full = change < 0 && value > 0 && amount >= value - 1;
-  const gain = isSheltered(account) ? null : getRealizedGain(holding, asOf);
+  const gain = isSheltered(account) ? null : getRealizedGain(holding, asOf, assumeLongTerm);
   return {
     id: holding.id,
     side: change < 0 ? 'sell' : 'buy',
@@ -29,17 +29,19 @@ function toTrade(holding, account, asOf) {
       : full ? holding.quantity : amount / holding.price,
     oversold: change < 0 && amount > value + 1 ? amount - value : 0,
     gain,
+    note: holding.note || '',
+    noteInPdf: !!holding.noteInPdf,
     gainUnknown: change < 0 && !isSheltered(account) && !gain,
   };
 }
 
 const total = (trades, side) => trades.reduce((s, t) => (t.side === side ? s + t.amount : s), 0);
 
-export function getTradeList(accounts, asOf) {
+export function getTradeList(accounts, asOf, assumeLongTerm) {
   const listed = accounts.map(account => {
     const trades = account.holdings
       .filter(h => h.proposedChange && !isCashTicker(h.ticker))
-      .map(h => toTrade(h, account, asOf))
+      .map(h => toTrade(h, account, asOf, assumeLongTerm))
       .sort((a, b) => (a.side === b.side ? b.amount - a.amount : a.side === 'sell' ? -1 : 1));
     const buys = total(trades, 'buy');
     const sells = total(trades, 'sell');

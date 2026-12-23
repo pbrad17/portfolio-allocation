@@ -116,8 +116,8 @@ export function classifyImported(row, { accounts, customSecurities, resolvedSecu
 
 /**
  * A fresh custodian file knows nothing of what the advisor excluded from the
- * allocation, so replacing the accounts keeps it: same account name, same
- * security. `lost` lists the exclusions that found no match.
+ * allocation or wrote beside a holding, so replacing the accounts keeps both:
+ * same account name, same security. `lost` lists the ones that found no match.
  */
 export function carryExclusions(imported, previous) {
   const clean = text => (text || '').trim().toUpperCase();
@@ -125,17 +125,33 @@ export function carryExclusions(imported, previous) {
     const t = clean(h.ticker);
     return JSON.stringify([clean(account.name), t, t && t !== NO_SYMBOL ? '' : clean(h.securityName)]);
   };
-  const lost = new Map(previous.flatMap(a => a.holdings
-    .filter(h => h.excluded && (h.ticker || h.securityName))
-    .map(h => [keyOf(a, h), `${h.ticker || h.securityName} in ${a.name}`])));
-  const excluded = new Set(lost.keys());
+  const marks = new Map();
+  const lost = new Map();
+  for (const a of previous) {
+    for (const h of a.holdings) {
+      if (!(h.excluded || h.note) || !(h.ticker || h.securityName)) continue;
+      const key = keyOf(a, h);
+      const other = marks.get(key); // another lot of the same security
+      const both = other?.note && h.note && other.note !== h.note;
+      const note = both ? `${other.note}; ${h.note}` : h.note || other?.note;
+      const noteInPdf = both ? other.noteInPdf && h.noteInPdf : (h.note ? h : other)?.noteInPdf;
+      const asideOrder = h.asideOrder ?? other?.asideOrder;
+      marks.set(key, {
+        ...(h.excluded || other?.excluded ? { excluded: true } : {}),
+        ...(note ? { note } : {}),
+        ...(noteInPdf ? { noteInPdf: true } : {}),
+        ...(asideOrder != null ? { asideOrder } : {}),
+      });
+      lost.set(key, `${h.ticker || h.securityName} in ${a.name}${note ? ` (note: ${note})` : ''}`);
+    }
+  }
   const accounts = imported.map(a => ({
     ...a,
     holdings: a.holdings.map(h => {
       const key = keyOf(a, h);
-      if (!excluded.has(key)) return h;
+      if (!marks.has(key)) return h;
       lost.delete(key);
-      return { ...h, excluded: true };
+      return { ...h, ...marks.get(key) };
     }),
   }));
   return { accounts, lost: [...lost.values()] };

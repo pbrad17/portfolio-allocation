@@ -38,11 +38,15 @@ export function allocationAccounts(accounts) {
     ? { ...a, holdings: a.holdings.filter(h => !h.excluded) } : a));
 }
 
-/** What is left out: [{ ticker, name, account, value }]. `matters` can narrow it. */
+/** What is left out, in the advisor's order (new ones last). `matters` can narrow it. */
 export function getExcluded(accounts, matters = () => true) {
   return accounts.flatMap(a => a.holdings
     .filter(h => h.excluded && matters(h) && Math.abs(getPostValue(h)) >= 0.005)
-    .map(h => ({ ticker: h.ticker || '', name: h.securityName || (h.ticker ? '' : 'Unnamed Holding'), account: a.name, value: getPostValue(h) })));
+    .map(h => ({
+      ticker: h.ticker || '', name: h.securityName || (h.ticker ? '' : 'Unnamed Holding'), account: a.name, value: getPostValue(h),
+      id: h.id, accountId: a.id, note: h.note, noteInPdf: h.noteInPdf, order: h.asideOrder,
+    })))
+    .sort((x, y) => (x.order ?? Infinity) - (y.order ?? Infinity) || 0); // two with no order stay as they are
 }
 
 // ---------------------------------------------------------------------------
@@ -100,15 +104,20 @@ export function isLongTerm(acquiredDate, asOf = new Date()) {
 // average-cost method: the sold fraction of market value carries the same
 // fraction of total basis. Returns null unless this row is a sell
 // (proposedChange < 0) with a known basis and positive market value.
-export function getRealizedGain(holding, asOf) {
+// assumeLongTerm is the advisor's setting for holdings with no purchase date;
+// a date on file always wins, and `assumed` marks where the setting was used.
+export function getRealizedGain(holding, asOf, assumeLongTerm = false) {
   const mv = getMarketValue(holding);
   const change = holding.proposedChange || 0;
   if (change >= 0 || mv <= 0 || !hasKnownBasis(holding)) return null;
   const fraction = Math.min(1, -change / mv);
+  const term = isLongTerm(holding.acquiredDate, asOf); // true LT / false ST / null unknown
+  const assumed = term === null && !!assumeLongTerm;
   return {
     amount: fraction * (mv - holding.costBasis),
     fraction,
-    term: isLongTerm(holding.acquiredDate, asOf), // true LT / false ST / null unknown
+    term: assumed ? true : term,
+    assumed,
   };
 }
 
@@ -121,11 +130,12 @@ export function getRealizedGain(holding, asOf) {
 // presenting a realized figure as a TAX consequence must read `.taxable` —
 // a sell inside an IRA or 401(k) realizes nothing the client will ever be
 // taxed on, and reporting it as a capital gain is simply wrong.
-export function getGainSummary(accounts, asOf) {
+export function getGainSummary(accounts, asOf, assumeLongTerm = false) {
   const bucket = () => ({
     unrealized: 0,
     realized: 0,
     realizedLT: 0,
+    realizedAssumedLT: 0, // the part of realizedLT with no purchase date
     realizedST: 0,
     realizedUnknownTerm: 0,
     sellCount: 0,
@@ -137,6 +147,7 @@ export function getGainSummary(accounts, asOf) {
     positionsWithoutBasis: 0, // non-cash positions with value but no basis
     realized: 0,
     realizedLT: 0,
+    realizedAssumedLT: 0, // the part of realizedLT with no purchase date
     realizedST: 0,
     realizedUnknownTerm: 0,
     sellCount: 0,
@@ -160,12 +171,13 @@ export function getGainSummary(accounts, asOf) {
       } else if (!isCash && mv > 0) {
         summary.positionsWithoutBasis += 1;
       }
-      const realized = getRealizedGain(h, asOf);
+      const realized = getRealizedGain(h, asOf, assumeLongTerm);
       if (realized != null) {
         summary.realized += realized.amount;
         summary.sellCount += 1;
         side.realized += realized.amount;
         side.sellCount += 1;
+        if (realized.assumed) { summary.realizedAssumedLT += realized.amount; side.realizedAssumedLT += realized.amount; }
         if (realized.term === true) { summary.realizedLT += realized.amount; side.realizedLT += realized.amount; }
         else if (realized.term === false) { summary.realizedST += realized.amount; side.realizedST += realized.amount; }
         else { summary.realizedUnknownTerm += realized.amount; side.realizedUnknownTerm += realized.amount; }
@@ -415,10 +427,13 @@ function getEquityCoverage(accounts, customSecurities, styledCurrent, styledPost
   };
 }
 
-/** Where the page's targets come from, for the tab and the PDF. */
-export const CAP_TARGET_NOTE = 'Targets are the size and Value/Growth mix of the model\'s stock funds ' +
+/** What the page shows, in plain words, for the tab and the PDF. */
+export const CAP_NOTE = 'Percentages are shares of U.S. and International stocks, not of the whole portfolio.';
+export const CAP_TARGET_NOTE = 'Targets reflect the stock funds in the model portfolio.';
+/** The method behind the targets: shown on hover in the app only. */
+export const CAP_TARGET_DETAIL = 'Targets are the size and Value/Growth mix of the model\'s stock funds ' +
   `(DFAU, DXUV, DFAI, DXIV) as of ${formatDate(FUND_MIXES_AS_OF)}. Those four funds are split by what they hold; ` +
-  'every other holding counts by its one style.';
+  'every other holding counts by its one style, with Core counted half as Value and half as Growth.';
 
 export function getCapitalizationData(allAccounts, targetProfile, customSecurities = {}) {
   const accounts = allocationAccounts(allAccounts);

@@ -299,6 +299,16 @@ adds it last) and "Clear Trades" (this account only; confirms, then becomes
   Trades, concentration, wash sales and income. Every page it is missing from
   says so in a small table (`getExcluded`, `ExcludedTable.jsx`, `renderExcluded`). A Replace import keeps the mark when the
   account name and ticker match (`carryExclusions`), and names any it could not.
+- **Notes** (2026-12-23): one per holding (`note`, `noteInPdf`, both on the holding), typed through `NoteField` on
+  Accounts, the Summary's Set Aside table or the Notes tab, and shown on Trades. A note is PRIVATE unless Show in PDF is
+  ticked: PDF code must read it through `printedNote`, never `note`. In the PDF it prints in the Set Aside tables,
+  under its trade, or in a Notes list on the account page. Session export lists holding fields one by one, so a new
+  field must be added there. Update and Replace imports keep notes; a Replace names any it could not place.
+- The Set Aside table's order is his (`asideOrder` on the holding, drag or arrows on the Summary only); every other
+  page and the PDF follow it. Dragging anywhere uses `useReorder`.
+- **Assumed long-term** (`assumptions.assumeLongTerm`, off by default, per client): sells with no purchase date count as
+  long-term. A date on file always wins. Always shown as assumed (`termTag` gives `LT*`, `termSplit` the amount, in
+  `gainTerms.js`); pass the setting to every `getRealizedGain`, `getGainSummary` and `getTradeList` that shows a term.
 - Accounts rows are kept light so a 120+ holding account opens fast: `StyleSelect`
   builds its list only on hover or focus (e2e tests must `page.focus(STYLE(n))`
   before `selectOption`), and rows past `FIRST_ROWS` render deferred.
@@ -345,6 +355,8 @@ not built goes here, and comes off when it ships or he drops it.
   browser, never on a server.
 
 **Suggested by Claude, never answered**
+- Importing with Add drops an account still named "Account 1" when none of its holdings has a ticker
+  (`importAccounts` and `hasRealAccounts` look only at tickers; `isListed` is the right test).
 - Coca-Cola: keep Large Core, or follow the data to Large Value.
 - World stock funds (ACWI, VT, VTWAX) are stored as U.S. Large Core though they hold foreign
   stocks; better as Custom Securities with a U.S./International split.

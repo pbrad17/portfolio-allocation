@@ -3,7 +3,7 @@ import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName } from '../data/styleMapping';
 import ExcludedTable from './ExcludedTable';
-import { CAP_TARGET_NOTE, getCapitalizationData, getExcluded, isEquityHolding } from '../utils/calculations';
+import { CAP_NOTE, CAP_TARGET_DETAIL, CAP_TARGET_NOTE, getCapitalizationData, getExcluded, isEquityHolding } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
 import { moveKey } from '../utils/moveKey';
 import ColumnsPopover, { loadColumnState, saveColumnState } from './ColumnsPopover';
@@ -217,8 +217,7 @@ export default function CapitalizationPanel() {
       </div>
 
       <p className="text-xs text-text-primary/50 -mt-2 mb-4 max-w-5xl">
-        Percentages on this page are shares of <span className="text-text-primary/80">style-boxed equity</span> —
-        the U.S. and International size / value-growth grid — not of the whole portfolio. {CAP_TARGET_NOTE}
+        {CAP_NOTE} <span title={CAP_TARGET_DETAIL} className="cursor-help underline decoration-dotted underline-offset-2">{CAP_TARGET_NOTE}</span>
       </p>
 
       {/* U.S. and International stay side by side, wrapping together under Combined */}

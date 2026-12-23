@@ -5,6 +5,7 @@ import { displayName, summarySections } from '../data/styleMapping';
 import ExcludedTable from './ExcludedTable';
 import { getSummaryData, getSectionTotal, getGainSummary, getClassificationGaps, getExcluded } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
+import { termSplit } from '../utils/gainTerms';
 import { moveKey } from '../utils/moveKey';
 import PieChartWidget from './PieChartWidget';
 import ColumnsPopover, { loadColumnState, saveColumnState } from './ColumnsPopover';
@@ -74,7 +75,7 @@ function TotalRow({ label, data, cols, borderClass = 'border-t-2 border-accent' 
 }
 
 export default function SummaryPanel() {
-  const { accounts, assumptions, showZeroRows, setShowZeroRows, summaryView, setSummaryView, customSecurities } = useAppContext();
+  const { accounts, assumptions, orderExcluded, showZeroRows, setShowZeroRows, summaryView, setSummaryView, customSecurities } = useAppContext();
   const targetProfile = TARGET_PROFILES[assumptions.targetProfile] || {};
 
   const [colState, setColState] = useState(() => loadColumnState(STORAGE_KEY, DEFAULT_ORDER, { withOrder: true }));
@@ -108,6 +109,7 @@ export default function SummaryPanel() {
     : rows.filter(r => r.portfolioDollar !== 0 || r.overallDollar !== 0 || r.targetPct !== 0);
 
   const sections = summarySections(summaryView);
+  const excluded = getExcluded(accounts);
 
   // Sub-rows are already inside their parent's combined figures — grand
   // totals sum main rows only to avoid double-counting
@@ -214,7 +216,7 @@ export default function SummaryPanel() {
             </p>
           )}
 
-          <ExcludedTable rows={getExcluded(accounts)} />
+          <ExcludedTable rows={excluded} onMove={(id, toId) => orderExcluded(moveKey(excluded.map(r => r.id), id, toId))} />
 
           {getClassificationGaps(accounts, customSecurities).map(gap => (
             <div key={gap} className="mt-2 text-negative text-sm">{gap}</div>
@@ -227,7 +229,7 @@ export default function SummaryPanel() {
           )}
 
           {(() => {
-            const gains = getGainSummary(accounts, assumptions.asOfDate);
+            const gains = getGainSummary(accounts, assumptions.asOfDate, assumptions.assumeLongTerm);
             if (gains.positionsWithBasis === 0 && gains.sellsWithoutBasis === 0) return null;
             // Only taxable accounts produce a reportable gain. Sells inside an
             // IRA / 401(k) / Roth are excluded from the tax line entirely and
@@ -255,8 +257,7 @@ export default function SummaryPanel() {
                     </span>
                     {(tax.realizedLT !== 0 || tax.realizedST !== 0 || tax.realizedUnknownTerm !== 0) && (
                       <span className="text-text-primary/60 text-xs">
-                        {' '}— {formatCurrency(tax.realizedLT)} LT / {formatCurrency(tax.realizedST)} ST
-                        {tax.realizedUnknownTerm !== 0 ? ` / ${formatCurrency(tax.realizedUnknownTerm)} unknown term` : ''}
+                        {' '}— {termSplit(tax)}
                       </span>
                     )}
                     {gains.sellsWithoutBasis > 0 && (

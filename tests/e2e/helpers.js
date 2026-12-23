@@ -5,6 +5,9 @@
 // a value the app wrote locally pass an empty quote map so nothing overwrites
 // it; tests that want live-quote behaviour pass explicit prices.
 
+import { Buffer } from 'node:buffer';
+import { inflateSync } from 'node:zlib';
+
 export const ROW = n => `table tbody tr:nth-child(${n})`;
 export const TICKER = n => `${ROW(n)} td:nth-child(2) input`;
 export const NAME = n => `${ROW(n)} td:nth-child(3) input`;
@@ -66,6 +69,18 @@ export async function dropFiles(page, files, { only = 'drop', onAccount } = {}) 
       fire('dragover', zone); fire('drop', zone);
     } else { fire('dragenter'); fire('dragover'); fire('drop'); }
   }, { files, only, onAccount });
+}
+
+/** The words printed in a PDF: its text is hex strings in compressed streams. */
+export function pdfText(buffer) {
+  return [...buffer.toString('latin1').matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map(m => {
+    let page;
+    try { page = inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1'); } catch { return ''; }
+    // Line by line: one search across a chart's image data takes minutes
+    return page.split('\n').filter(line => line.endsWith('] TJ'))
+      .map(line => [...line.matchAll(/<([0-9a-f]+)>/gi)].map(x => Buffer.from(x[1], 'hex').toString('latin1')).join(''))
+      .join('\n');
+  }).join('\n');
 }
 
 export const CSV_A = [

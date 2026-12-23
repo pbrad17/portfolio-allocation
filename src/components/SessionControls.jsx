@@ -63,7 +63,7 @@ function UpdatePreview({ account, file }) {
     <div className="mt-1 text-xs text-text-primary/60 space-y-0.5">
       <div>{formatCurrency(getAccountTotal(account.holdings))} → <span className="text-text-primary">{formatCurrency(getAccountTotal(holdings))}</span> · {updated} updated</div>
       {added.length > 0 && <div>New: {added.map(labelOf).join(', ')}</div>}
-      {removed.length > 0 && <div className="text-negative">Not in the file, will be removed: {removed.map(labelOf).join(', ')}</div>}
+      {removed.length > 0 && <div className="text-negative">Not in the file, will be removed: {removed.map(h => labelOf(h) + (h.note ? ` (note: ${h.note})` : '')).join(', ')}</div>}
       {trades > 0 && <div>{plural(trades, 'proposed trade')} kept. If already placed, use Clear Trades on the account.</div>}
     </div>
   );
@@ -114,6 +114,8 @@ export default function SessionControls() {
           proposedChange: h.proposedChange,
           // Left out of the allocation by the advisor; absent means counted
           ...(h.excluded ? { excluded: true } : {}),
+          ...(h.asideOrder != null ? { asideOrder: h.asideOrder } : {}),
+          ...(h.note ? { note: h.note, noteInPdf: !!h.noteInPdf } : {}),
         })),
       })),
     };
@@ -376,7 +378,7 @@ export default function SessionControls() {
     if (mode !== 'cancel') {
       const lost = importAccounts(pendingImport.accounts, mode, pendingImport.targets);
       if (lost.length > 0) {
-        alert(`These were excluded from the allocation, but the new file does not have them under the same account name: ${lost.join(', ')}. If you still hold them, exclude them again on the Accounts tab.`);
+        alert(`These were excluded from the allocation or had a note, but the new file does not have them under the same account name: ${lost.join(', ')}. If you still hold them, exclude them or add the note again on the Accounts tab.`);
       }
       // Imported prices come from a file — refresh live quotes immediately
       setTimeout(() => refreshPrices(), 50);

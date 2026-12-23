@@ -393,6 +393,14 @@ export function AppProvider({ children }) {
     );
   }, []);
 
+  // The Set Aside table's order, kept on the holdings so it saves with them
+  const orderExcluded = useCallback((ids) => {
+    setAccounts(prev => prev.map(a => ({
+      ...a,
+      holdings: a.holdings.map(h => (ids.includes(h.id) ? { ...h, asideOrder: ids.indexOf(h.id) } : h)),
+    })));
+  }, []);
+
   // Replaces every proposed change in the account; ids not listed go to zero
   const setProposedChanges = useCallback((accountId, changes) => {
     setAccounts(prev => prev.map(a => (a.id !== accountId ? a : {
@@ -536,7 +544,7 @@ export function AppProvider({ children }) {
   // empty placeholder accounts ("Account N" with no tickers) so a fresh
   // session doesn't keep an empty shell next to real imports.
   // Both modes keep the advisor's name/style corrections from the session, and
-  // replacing keeps what was excluded; returns the exclusions that were lost.
+  // replacing keeps notes and what was excluded; returns the ones that were lost.
   // 'update' refreshes the accounts named in `targets` (one id per file, null for
   // a new account) and leaves every other account alone.
   const importAccounts = useCallback((files, mode, targets = []) => {
@@ -789,7 +797,7 @@ export function AppProvider({ children }) {
     addAccount, removeAccount, renameAccount, moveAccount, reorderAccount,
     setAccountTaxStatus,
     updateStockStyles, stylesKept, setStylesKept,
-    updateHolding, setProposedChanges, addHolding, removeHolding, moveHolding, reorderHolding, toggleSweep,
+    updateHolding, orderExcluded, setProposedChanges, addHolding, removeHolding, moveHolding, reorderHolding, toggleSweep,
     toggleManaged, sortHoldings,
     loadSession, importAccounts, sessionEpoch,
     priceLoading, refreshPrices,

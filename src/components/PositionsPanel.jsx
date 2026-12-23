@@ -212,7 +212,7 @@ export default function PositionsPanel() {
               <SortHeader label="Quantity" sortKey="quantity" align="right" {...col} />
               <th className="px-2 py-1.5 font-medium text-text-primary/90 text-right">Price</th>
               <th className="px-2 py-1.5 font-medium text-text-primary/90 text-right">Current</th>
-              <th className="px-2 py-1.5 font-medium text-text-primary/90 text-right">Proposed</th>
+              <SortHeader label="Proposed" sortKey="proposed" align="right" {...col} />
               <SortHeader label="Post Value" sortKey="value" align="right" {...col} />
               <SortHeader label="Unrealized" sortKey="unrealized" align="right" {...col} />
               <th className="px-2 py-1.5 font-medium text-text-primary/90 text-right">% Hhld</th>

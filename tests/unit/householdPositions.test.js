@@ -470,6 +470,13 @@ describe('sortPositions', () => {
     expect(positions.map(p => p.ticker)).toEqual(before);
   });
 
+  it('sorts by proposed change, biggest buys or biggest sells first, untouched holdings last', () => {
+    const list = [['HOLD', 0], ['SELL', -900], ['BUY', 500], ['TRIM', -100], ['BIGHOLD', 0]]
+      .map(([ticker, proposedChange]) => ({ ticker, proposedChange, postValue: ticker === 'BIGHOLD' ? 9000 : 1000 }));
+    expect(sortPositions(list, 'proposed').map(p => p.ticker)).toEqual(['BUY', 'TRIM', 'SELL', 'BIGHOLD', 'HOLD']);
+    expect(sortPositions(list, 'proposed', 'asc').map(p => p.ticker)).toEqual(['SELL', 'TRIM', 'BUY', 'BIGHOLD', 'HOLD']);
+  });
+
   it('falls back to value for an unknown sort key', () => {
     expect(sortPositions(positions, 'nonsense').map(p => p.ticker)).toEqual(['AAA', 'MMM', 'ZZZ']);
   });

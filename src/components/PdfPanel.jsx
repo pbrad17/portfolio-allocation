@@ -7,19 +7,21 @@ import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName, summarySections } from '../data/styleMapping';
 import {
-  CAP_TARGET_NOTE,
+  CAP_NOTE, CAP_TARGET_NOTE,
   getSummaryData, getSectionTotal, getCapitalizationData, getClassificationGaps,
   getExcluded, isEquityHolding,
   getAccountTotal, getMarketValue, getPostValue, isListed,
   hasKnownBasis, getUnrealizedGain, getRealizedGain, getGainSummary,
 } from '../utils/calculations';
-import { getHouseholdPositions, sortPositions } from '../utils/householdPositions';
+import { getHouseholdPositions, isCashTicker, sortPositions } from '../utils/householdPositions';
 import { readPositionsView } from '../utils/positionsView';
 import { contentBounds, fitChart } from '../utils/pdfChart';
 import { fitColumns } from '../utils/pdfColumns';
 import { formatCurrency, formatPercent, formatPrice, formatQuantity, formatDate, outputFileName } from '../utils/formatting';
 import { computeExpenseData, readExpenseCache } from '../utils/expenses';
 import { getTradeList } from '../utils/tradeList';
+import { ASSUMED_NOTE, termSplit, termTag } from '../utils/gainTerms';
+import { NO_SYMBOL } from '../utils/ticker';
 import { moveKey } from '../utils/moveKey';
 import ReorderList from './ReorderList';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
@@ -240,6 +242,9 @@ function getVisibleCapCols(includeCapColumns, capColOrder) {
   return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
 
+/** A note reaches the client only when it is marked to. */
+const printedNote = h => (h.noteInPdf && h.note) || '';
+
 function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, capColOrder, holdColOrder, posColOrder, expenseData, expenseCacheEmpty, positions }) {
   const excluded = getExcluded(accounts);
   const excludedEquity = getExcluded(accounts.filter(a => a.managed !== false), isEquityHolding);
@@ -263,28 +268,35 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
 
   const capCols = getVisibleCapCols(includeCapColumns, capColOrder);
 
-  const EXCLUDED_COLS = [
-    { key: 'ticker', label: 'Ticker', width: '13%', align: 'left' },
-    { key: 'name', label: 'Security', width: '40%', align: 'left' },
-    { key: 'account', label: 'Account', width: '32%', align: 'left' },
-    { key: 'value', label: 'Amount', width: '15%', align: 'right' },
-  ];
+  // The Note column is there only when a note is marked Show in PDF. Off the
+  // account pages the account's share goes to the name.
+  const excludedCols = (rows, withAccount = true) => {
+    const [ticker, name, account, value, note] = rows.some(printedNote) ? [11, 29, 22, 12, 26] : [13, 40, 32, 15, 0];
+    return [
+      { key: 'ticker', label: 'Ticker', width: ticker, align: 'left' },
+      { key: 'name', label: 'Security', width: withAccount ? name : name + account, align: 'left' },
+      { key: 'account', label: 'Account', width: withAccount ? account : 0, align: 'left' },
+      { key: 'value', label: 'Amount', width: value, align: 'right' },
+      { key: 'note', label: 'Note', width: note, align: 'left' },
+    ].filter(col => col.width > 0);
+  };
 
   /** Holdings set aside, in a small table. Row height is EXCLUDED_ROW_H. */
-  function renderExcluded(rows, title = 'Set Aside, Not Counted in This Allocation', columns = EXCLUDED_COLS) {
+  function renderExcluded(rows, title = 'Set Aside, Not Counted in This Allocation', withAccount = true) {
     if (rows.length === 0) return null;
+    const columns = excludedCols(rows, withAccount);
     const line = (key, row, style, bold) => (
       <View key={key} style={[s.row, { paddingVertical: 1.5 }, style]}>
         {columns.map(col => (
-          <Text key={col.key} style={[s.cell, { fontSize: 6.5, width: col.width, textAlign: col.align }, cellGutter(col.align), bold ? { fontWeight: 'bold' } : {}]}>{row[col.key]}</Text>
+          <Text key={col.key} style={[s.cell, { fontSize: 6.5, width: `${col.width}%`, textAlign: col.align }, cellGutter(col.align, col.key === 'note' ? 8 : 0), bold ? { fontWeight: 'bold' } : {}]}>{row[col.key]}</Text>
         ))}
       </View>
     );
     return (
       <View style={{ marginTop: 8 }} wrap={false}>
         <Text style={{ fontSize: 7, fontWeight: 'bold', color: c.steelBlue, marginBottom: 2, paddingHorizontal: 4 }}>{title}</Text>
-        {line('head', Object.fromEntries(EXCLUDED_COLS.map(col => [col.key, col.label])), { backgroundColor: c.headerBg }, true)}
-        {rows.map((r, i) => line(i, { ...r, value: formatCurrency(r.value) }, i % 2 === 0 ? s.rowEven : s.rowAlt))}
+        {line('head', Object.fromEntries(columns.map(col => [col.key, col.label])), { backgroundColor: c.headerBg }, true)}
+        {rows.map((r, i) => line(i, { ...r, value: formatCurrency(r.value), note: printedNote(r) }, i % 2 === 0 ? s.rowEven : s.rowAlt))}
         {rows.length > 1 && line('total', { ticker: 'Total', value: formatCurrency(rows.reduce((sum, r) => sum + r.value, 0)) }, { backgroundColor: c.darkBg }, true)}
       </View>
     );
@@ -440,8 +452,12 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     const GRAND_TOTAL_H = 18;
     const ROLLUP_NOTE_H = hasRollupRows ? 14 : 0;
     const EXCLUDED_ROW_H = 11.5;
+    // Lines past the first, for the longest cell: about 1.5 letters to each 1% of width
+    const asideCols = excludedCols(excluded);
+    const extraLines = e => Math.max(...asideCols.map(({ key, width }) => (key === 'value' ? 1
+      : (key === 'note' ? printedNote(e) : e[key]).split('\n').reduce((n, part) => n + Math.max(1, Math.ceil(part.length / (width * 1.5))), 0)))) - 1;
     const EXCLUDED_H = excluded.length === 0 ? 0 : 19 + EXCLUDED_ROW_H * (1 + excluded.length + (excluded.length > 1 ? 1 : 0)
-      + excluded.filter(e => e.name.length > 60 || e.account.length > 48).length); // a long name takes two lines
+      + excluded.reduce((n, e) => n + extraLines(e), 0));
     const GAP_NOTES_H = classificationGaps.reduce((h, note) => h + 4 + 9 * Math.max(2, Math.ceil(note.length / 150)), 0);
     const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRows.length * ROW_H + GRAND_TOTAL_H + ROLLUP_NOTE_H + GAP_NOTES_H + EXCLUDED_H;
     const available = PAGE_USABLE - estUsed - 24; // chart margins + safety
@@ -504,14 +520,15 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
             page has to say so rather than let the 100% total imply coverage
             it does not have. */}
         <Text style={{ fontSize: 6.5, color: c.steelBlue, marginTop: 6, paddingHorizontal: 4 }}>
+          {CAP_NOTE}
+          {includeCapColumns.targetPct || includeCapColumns.difference ? ` ${CAP_TARGET_NOTE}` : ''}
           {capData.coverage && !capData.coverage.complete
-            ? `Percentages are shares of style-boxed equity — ${formatCurrency(capData.coverage.styledPost)} of ` +
-              `${formatCurrency(capData.coverage.totalEquityPost)} (${formatPercent(capData.coverage.coveragePct)}). ` +
-              `Excluded, having no size / value-growth style box: ` +
+            ? ` This page covers ${formatCurrency(capData.coverage.styledPost)} of ` +
+              `${formatCurrency(capData.coverage.totalEquityPost)} in equities (${formatPercent(capData.coverage.coveragePct)}). ` +
+              `Not included, because they have no size or Value/Growth style: ` +
               capData.coverage.excluded.map(e => `${displayName(e.category)} ${formatCurrency(e.post)}`).join(', ') +
               `. These appear on the Summary page.`
-            : 'Percentages are shares of style-boxed equity (the U.S. and International size / value-growth grid).'}
-          {includeCapColumns.targetPct || includeCapColumns.difference ? ` ${CAP_TARGET_NOTE}` : ''}
+            : ''}
         </Text>
         {renderExcluded(excludedEquity)}
       </Page>
@@ -538,10 +555,9 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
       // is no taxable event, so the cell stays blank rather than printing a
       // number the client could mistake for a tax liability.
       realized: (h, _acctTotal, sheltered) => {
-        const r = sheltered ? null : getRealizedGain(h, assumptions.asOfDate);
+        const r = sheltered ? null : getRealizedGain(h, assumptions.asOfDate, assumptions.assumeLongTerm);
         if (r == null) return '';
-        const term = r.term === true ? ' LT' : r.term === false ? ' ST' : '';
-        return `${formatCurrency(r.amount)}${term}`;
+        return `${formatCurrency(r.amount)}${termTag(r)}`;
       },
       change: (h) => formatCurrency(h.proposedChange || 0),
       postValue: (h) => formatCurrency(getPostValue(h)),
@@ -551,7 +567,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     function gainColor(h, key, sheltered) {
       let v = null;
       if (key === 'unrealized') v = getUnrealizedGain(h);
-      if (key === 'realized') v = sheltered ? null : (getRealizedGain(h, assumptions.asOfDate)?.amount ?? null);
+      if (key === 'realized') v = sheltered ? null : (getRealizedGain(h, assumptions.asOfDate, assumptions.assumeLongTerm)?.amount ?? null);
       if (v == null) return {};
       if (v > 0.005) return { color: c.positive };
       if (v < -0.005) return { color: c.negative };
@@ -569,8 +585,10 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     return orderedAccounts.filter(a => a.holdings.some(isListed)).map(acct => {
       const acctTotal = getAccountTotal(acct.holdings);
       const unmanaged = acct.managed === false;
+      const aside = getExcluded([acct]);
+      const accountNotes = acct.holdings.filter(h => printedNote(h) && !aside.some(r => r.id === h.id));
       const sheltered = isSheltered(acct);
-      const gains = gainColsOn ? getGainSummary([acct], assumptions.asOfDate) : null;
+      const gains = gainColsOn ? getGainSummary([acct], assumptions.asOfDate, assumptions.assumeLongTerm) : null;
       const showGainsLine = gains && (gains.sellCount > 0 || gains.sellsWithoutBasis > 0 || gains.positionsWithBasis > 0);
       // Basis / unrealized in the page header, but only when the advisor
       // asked for gain reporting AND this account actually has basis entered
@@ -617,7 +635,20 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
               ))}
             </View>
           ))}
-          {renderExcluded(getExcluded([acct]), 'Set Aside: Included in This Account, Not Counted in the Allocation', EXCLUDED_COLS.filter(col => col.key !== 'account').map(col => (col.key === 'name' ? { ...col, width: '72%' } : col)))}
+          {renderExcluded(aside, 'Set Aside: Included in This Account, Not Counted in the Allocation', false)}
+          {accountNotes.length > 0 && (
+            <View style={{ marginTop: 8, paddingHorizontal: 4 }}>
+              <Text style={{ fontSize: 7, fontWeight: 'bold', color: c.steelBlue, marginBottom: 2 }}>Notes</Text>
+              {accountNotes.map((h, i) => (
+                <Text key={h.id || i} style={{ fontSize: 7, color: c.text, marginBottom: 2 }}>
+                  <Text style={{ fontWeight: 'bold' }}>{h.ticker && h.ticker !== NO_SYMBOL && !isCashTicker(h.ticker) ? h.ticker : h.securityName}</Text>: {printedNote(h)}
+                </Text>
+              ))}
+            </View>
+          )}
+          {includeColumns.realized && gains.realizedAssumedLT !== 0 && !sheltered && (
+            <Text style={{ fontSize: 7, color: c.steelBlue, marginTop: 6, paddingHorizontal: 4 }}>{ASSUMED_NOTE}</Text>
+          )}
           {showGainsLine && (
             <View style={{ marginTop: 6, paddingHorizontal: 4 }} wrap={false}>
               {gains.positionsWithBasis > 0 && (
@@ -640,7 +671,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
                   <Text style={{ fontSize: 7, color: c.steelBlue }}>
                     Proposed sells realize est. {formatCurrency(gains.realized)}
                     {(gains.realizedLT !== 0 || gains.realizedST !== 0)
-                      ? ` (${formatCurrency(gains.realizedLT)} long-term / ${formatCurrency(gains.realizedST)} short-term${gains.realizedUnknownTerm !== 0 ? ` / ${formatCurrency(gains.realizedUnknownTerm)} unknown term` : ''})`
+                      ? ` (${termSplit(gains)})`
                       : ''}
                     {gains.sellsWithoutBasis > 0
                       ? ` — ${gains.sellsWithoutBasis} proposed sell${gains.sellsWithoutBasis > 1 ? 's' : ''} missing cost basis, not included`
@@ -858,7 +889,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
   }
 
   function renderTradesPages() {
-    const list = getTradeList(accounts, assumptions.asOfDate);
+    const list = getTradeList(accounts, assumptions.asOfDate, assumptions.assumeLongTerm);
     const showGain = includeColumns.realized;
     const tradeCols = ALL_TRADE_COLS.filter(col => col.key !== 'gain' || showGain);
     const valGetters = {
@@ -872,20 +903,20 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
         if (t.side === 'buy') return '';
         if (account.sheltered) return 'Not Taxable';
         if (!t.gain) return '—';
-        return formatCurrency(t.gain.amount) + (t.gain.term === true ? ' LT' : t.gain.term === false ? ' ST' : '');
+        return formatCurrency(t.gain.amount) + termTag(t.gain);
       },
     };
     const { columns: cols, fontSize } = fitColumns(
       tradeCols, list.accounts.flatMap(a => a.trades.map(t => cellTexts(tradeCols, valGetters, t, a))), { fontSize: 7 }
     );
-    const taxable = getGainSummary(accounts, assumptions.asOfDate).taxable;
+    const taxable = getGainSummary(accounts, assumptions.asOfDate, assumptions.assumeLongTerm).taxable;
     const missingBasis = list.accounts.flatMap(a => a.trades).filter(t => t.gainUnknown).length;
     const row = (t, i, account) => (
       <View key={t.id} style={[s.row, i % 2 === 0 ? s.rowEven : s.rowAlt]} wrap={false}>
         {cols.map(col => {
           const text = valGetters[col.key](t, account);
           const color = col.key === 'action' ? (t.side === 'sell' ? c.negative : c.positive) : c.text;
-          return <Text key={col.key} style={[s.cell, { width: col.width, textAlign: col.align, fontSize: fontSize(col, text), color }, cellGutter(col.align)]}>{text}</Text>;
+          return <Text key={col.key} style={[s.cell, { width: col.width, textAlign: col.align, fontSize: fontSize(col, text), color }, cellGutter(col.align)]}>{text}{col.key === 'name' && printedNote(t) ? <Text style={{ fontSize: 6.5, color: c.steelBlue }}>{`\n${printedNote(t)}`}</Text> : null}</Text>;
         })}
       </View>
     );
@@ -928,6 +959,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
             <Text style={{ fontSize: 7, color: c.steelBlue, marginTop: 8 }}>
               Share counts are estimates at the price shown. A dash there means the order is entered by dollar or face amount.
               {showGain && ' A dash under Est. Gain means no cost basis is on file.'}
+              {showGain && list.accounts.some(a => a.trades.some(t => t.gain?.assumed)) && ` ${ASSUMED_NOTE}`}
             </Text>
           </View>
         )}

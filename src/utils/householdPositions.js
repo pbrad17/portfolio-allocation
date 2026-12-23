@@ -312,6 +312,7 @@ export const POSITION_SORTS = {
   quantity: (a, b) => b.quantity - a.quantity,
   accounts: (a, b) => b.accountCount - a.accountCount || b.postValue - a.postValue,
   category: (a, b) => a.category.localeCompare(b.category) || b.postValue - a.postValue,
+  proposed: (a, b) => b.proposedChange - a.proposedChange || b.postValue - a.postValue,
   // Positions with no basis have no gain to rank — they sort to the end in
   // either direction rather than pretending to be the smallest gain.
   unrealized: (a, b) => {
@@ -322,15 +323,17 @@ export const POSITION_SORTS = {
   },
 };
 
+// Rows with nothing to rank in that column: last in either direction
+const BLANK = {
+  unrealized: p => p.unrealizedGain == null,
+  proposed: p => p.proposedChange === 0,
+};
+
 export function sortPositions(positions, key = 'value', dir = 'desc') {
   const cmp = POSITION_SORTS[key] || POSITION_SORTS.value;
   const sorted = positions.slice().sort(cmp);
-  if (dir !== 'asc') return sorted;
-  // Reversing would also reverse the "unknown last" rule, so the
-  // unrealized sort keeps its null rows pinned to the end on both directions.
-  if (key === 'unrealized') {
-    const known = sorted.filter(p => p.unrealizedGain != null).reverse();
-    return [...known, ...sorted.filter(p => p.unrealizedGain == null)];
-  }
-  return sorted.reverse();
+  const isBlank = BLANK[key] || (() => false);
+  const ranked = sorted.filter(p => !isBlank(p));
+  if (dir === 'asc') ranked.reverse();
+  return [...ranked, ...sorted.filter(isBlank)];
 }
