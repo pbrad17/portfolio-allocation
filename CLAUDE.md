@@ -259,6 +259,8 @@ adds it last) and "Clear Trades" (this account only; confirms, then becomes
   `styleMapping.js`. In `targetProfiles.js` the `Domestic Value` /
   `Foreign Value` targets are PART OF Domestic / Foreign, never on top of them;
   in a custom security's allocations they are separate shares.
+- Summary Target $ is Target % of the MANAGED total, so Target $ less Portfolio $ is
+  Reallocation $. On screen the pie shrinks (to 440px) before it drops below the table.
 - The app says "International"; the STORED style and category stay "Foreign"
   (saved sessions and caches depend on it). Show styles through `displayName`,
   read our own exports back through `canonicalStyle`.
@@ -302,18 +304,36 @@ sessionStorage to the local profile on disk, so confirm with the advisor).
   hash matches local, then a concrete prod behavior check.
 - Never "clean up" generated data files by hand (targetProfiles.js).
 
-## Open items / roadmap seeds
+## Ideas Not Built Yet
 
-- The real Norman export has NO cost basis on any position, so gain/basis
-  features must be verified against an augmented copy of it.
-- VTWNX in the Norman session is styled Investment Grade — should be a
-  Custom Security (advisor to fix in-session).
-- PDF statement import, for a later round: accounts held away and prospects, where
-  a statement is all there is. Must work across the major custodians (Fidelity,
-  Schwab, Vanguard, J.P. Morgan), not be built around one. They are real text PDFs,
-  not scans. The advisor will not share one showing account numbers. Read it in the
+The advisor asked for this list (2026-12-22): anything either of us raises that is
+not built goes here, and comes off when it ships or he drops it.
+
+**Asked for by the advisor**
+- PDF statement import: accounts held away and prospects, where a statement is all
+  there is. Must work across the major custodians (Fidelity, Schwab, Vanguard, J.P.
+  Morgan), not be built around one. They are real text PDFs, not scans; one can hold
+  several accounts. He will not share one showing account numbers. Read it in the
   browser, never on a server.
-- Parked: individual-bond auto-populate by CUSIP (no free feed; would need
-  custodian data or a paid service).
-- No test harness in-repo: the throwaway verification scripts should become
-  a vitest + Playwright suite.
+
+**Suggested by Claude, never answered**
+- Suggested trades: turn the drift figures into proposed trades he can accept or edit.
+- Wash-sale warnings on the Trades tab (today only on Analysis).
+- Faster opening: load the PDF code only when it is needed (main bundle is 2.1 MB).
+- Cleanup: `recharts` is installed but unused, the CUSIP check exists in several
+  places, and `npm audit` lists advisories (the exceljs chain has no simple fix).
+- Shorten a full account number to its last four when a file is added as a new
+  account, so it cannot reach a save file or a PDF.
+
+**Parked or declined**
+- Individual-bond auto-populate by CUSIP: no free feed; needs custodian data or a
+  paid service.
+- Crash recovery: he said to leave it for now (2026-12-22); it could leave client
+  data on the computer's disk.
+
+**To check with real data**
+- Update from a real Schwab export that still shows its account number: where Schwab
+  puts the number is unknown.
+- In the Norman save: name the 18-unit "Unidentified Private Investment" in Jay's
+  Rollover IRA; check KO is Large Blend; VTWNX, if still held, should be a Custom
+  Security.

@@ -23,7 +23,7 @@ function darkenColor(hex, factor = 0.6) {
 // Geometry lives in utils/pieGeometry.js so the slice and wall maths can be
 // unit-tested rather than eyeballed.
 
-function Pie3DChart({ data, theme }) {
+function Pie3DChart({ data, theme, fluid }) {
   const textColor = theme === 'light' ? '#1A2E3D' : '#FFFFFF';
 
   const { slices, labels, height } = layoutPie(
@@ -33,7 +33,7 @@ function Pie3DChart({ data, theme }) {
   const walls = sideWalls(slices);
 
   return (
-    <svg width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`}>
+    <svg width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`} style={fluid ? { width: '100%', height: 'auto' } : undefined}>
       {/* Extruded side walls — front rim only, painted back to front */}
       {walls.map((wall, i) => {
         const d = sideWallPath(CX, CY, RX, RY, DEPTH, wall.start, wall.end);
@@ -117,7 +117,7 @@ export default function PieChartWidget({ visible = true }) {
     <div
       id="summary-pie-chart"
       style={visible
-        ? { minWidth: 600 }
+        ? { flex: '1 1 440px', maxWidth: WIDTH } // gives way to a wide table before dropping below it
         : { position: 'absolute', left: '-9999px', top: 0 }
       }
     >
@@ -145,7 +145,7 @@ export default function PieChartWidget({ visible = true }) {
       )}
       {visible && <h3 className="text-center text-steel-blue text-sm mb-2">Asset Allocation</h3>}
       {pieData.length > 0 ? (
-        <Pie3DChart data={pieData} theme={theme} />
+        <Pie3DChart data={pieData} theme={theme} fluid={visible} />
       ) : (
         visible && <div className="text-text-primary/40 text-center py-20">No holdings entered</div>
       )}

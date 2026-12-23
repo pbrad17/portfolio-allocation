@@ -32,7 +32,7 @@ test.describe('PDF report options persist', () => {
     await cb('Cost Basis').check();
     await cb('Unrl. G/L').check();
 
-    await expect(sumRows()).toHaveCount(7);
+    await expect(sumRows()).toHaveCount(8);
     const before = await sumLabels();
     await moveDown(0).click();
     const after = await sumLabels();

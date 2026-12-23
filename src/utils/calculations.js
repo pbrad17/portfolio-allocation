@@ -277,6 +277,7 @@ export function getSummaryData(allAccounts, targetProfile, customSecurities = {}
         overallPct,
         ownPortfolioPct: portfolioPct,
         ownOverallPct: overallPct,
+        targetDollar: null,
         targetPct: null,
         reallocation: null,
         difference: null,
@@ -309,6 +310,7 @@ export function getSummaryData(allAccounts, targetProfile, customSecurities = {}
       // Own-only values (pie chart slices, breakdowns)
       ownPortfolioPct: portfolioPct,
       ownOverallPct: overallPct,
+      targetDollar: targetPct * total,
       targetPct,
       reallocation,
       difference,
@@ -330,13 +332,14 @@ export function getSectionTotal(rows, categories) {
         acc.portfolioPct += row.portfolioPct;
         acc.overallDollar += row.overallDollar;
         acc.overallPct += row.overallPct;
+        acc.targetDollar += row.targetDollar;
         acc.targetPct += row.targetPct;
         acc.reallocation += row.reallocation;
         acc.difference += row.difference;
       }
       return acc;
     },
-    { portfolioDollar: 0, portfolioPct: 0, overallDollar: 0, overallPct: 0, targetPct: 0, reallocation: 0, difference: 0 }
+    { portfolioDollar: 0, portfolioPct: 0, overallDollar: 0, overallPct: 0, targetDollar: 0, targetPct: 0, reallocation: 0, difference: 0 }
   );
 }
 

@@ -61,3 +61,43 @@ test('the Summary opens in the model view and switches to the condensed one', as
   await expect(model).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
+
+test('Target $ can be hidden and moved like any other column, and joins a saved layout', async ({ page }) => {
+  // A layout saved before the column existed, with one column hidden
+  await page.addInitScript(() => localStorage.getItem('bp-summary-columns') || localStorage.setItem('bp-summary-columns', JSON.stringify({
+    order: ['portfolioDollar', 'portfolioPct', 'overallDollar', 'overallPct', 'targetPct', 'reallocation', 'difference'], hidden: ['overallPct'],
+  })));
+  await boot(page);
+  await dropFiles(page, [{ name: 's.json', content: SESSION, mime: 'application/json' }]);
+  await page.click('nav button:has-text("Summary")');
+  const heads = async () => (await page.locator('table thead th').allInnerTexts()).map(t => t.trim());
+  expect(await heads()).toEqual(['Category', 'Portfolio $', 'Portfolio %', 'Overall $', 'Target $', 'Target %', 'Reallocation $', 'Difference %']);
+  const cells = page.getByRole('row').filter({ has: page.getByRole('cell', { name: 'Grand Total', exact: true }) }).getByRole('cell');
+  await expect(cells.nth(4)).toHaveText('$1,000');
+
+  await page.click('button:has-text("Columns")');
+  const box = page.locator('label').filter({ hasText: 'Target $' }).locator('input[type=checkbox]');
+  const row = page.locator('label span', { hasText: 'Target $' }).locator('xpath=ancestor::div[1]');
+  await row.getByTitle('Move Up').click(); // past the hidden Overall %
+  await row.getByTitle('Move Up').click();
+  expect((await heads()).indexOf('Target $')).toBe(3);
+  await box.uncheck();
+  expect(await heads()).not.toContain('Target $');
+  await page.reload();
+  await page.click('nav button:has-text("Summary")');
+  expect(await heads()).not.toContain('Target $');
+});
+
+test('all columns fit beside the chart with every name on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page);
+  const big = JSON.parse(SESSION);
+  big.accounts[0].holdings = big.accounts[0].holdings.map(x => ({ ...x, quantity: x.quantity * 30000 }));
+  await dropFiles(page, [{ name: 's.json', content: JSON.stringify(big), mime: 'application/json' }]);
+  await page.click('nav button:has-text("Summary")');
+  const table = await page.locator('table').boundingBox();
+  const chart = await page.locator('#summary-pie-chart').filter({ hasText: 'Asset Allocation' }).boundingBox();
+  expect(chart.x).toBeGreaterThanOrEqual(table.x + table.width);
+  const heights = await page.locator('table tbody td:first-child').evaluateAll(cells => cells.map(c => c.offsetHeight));
+  expect(Math.max(...heights)).toBeLessThan(45);
+});

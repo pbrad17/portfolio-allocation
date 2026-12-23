@@ -15,6 +15,7 @@ const SUMMARY_COLUMNS = [
   { key: 'overallPct', label: 'Overall %', align: 'right', getter: r => formatPercent(r.overallPct) },
   // Rollup child rows (Municipal / Short Duration Bonds) carry null target
   // fields — they count toward the Investment Grade target instead
+  { key: 'targetDollar', label: 'Target $', align: 'right', getter: r => (r.targetDollar == null ? '—' : formatCurrency(r.targetDollar)) },
   { key: 'targetPct', label: 'Target %', align: 'right', getter: r => (r.targetPct == null ? '—' : formatPercent(r.targetPct)) },
   { key: 'reallocation', label: 'Reallocation $', align: 'right', getter: r => (r.reallocation == null ? '—' : formatCurrency(r.reallocation)) },
   { key: 'difference', label: 'Difference %', align: 'right', getter: r => (r.difference == null ? '—' : formatPercent(r.difference)) },
@@ -25,10 +26,10 @@ const STORAGE_KEY = 'bp-summary-columns';
 
 function DiffCell({ value }) {
   if (value == null) {
-    return <td className="px-3 py-1.5 text-right text-sm text-text-primary/30">—</td>;
+    return <td className="px-2 py-1.5 text-right text-sm text-text-primary/30">—</td>;
   }
   const color = value > 0.0001 ? 'text-positive' : value < -0.0001 ? 'text-negative' : '';
-  return <td className={`px-3 py-1.5 text-right text-sm ${color}`}>{formatPercent(value)}</td>;
+  return <td className={`px-2 py-1.5 text-right text-sm ${color}`}>{formatPercent(value)}</td>;
 }
 
 function SummaryRow({ row, bgClass, cols, view }) {
@@ -36,19 +37,19 @@ function SummaryRow({ row, bgClass, cols, view }) {
     <tr className={bgClass}>
       {row.subRow ? (
         <td
-          className="px-3 py-1.5 text-sm pl-8 text-text-primary/60 italic"
+          className="px-2 py-1.5 text-sm pl-8 text-text-primary/60 italic whitespace-nowrap"
           title={`Included in the ${displayName(row.rollsInto, view)} row above — shown for visibility, not double-counted`}
         >
           incl. {row.label}
         </td>
       ) : (
-        <td className="px-3 py-1.5 text-sm">{row.label}</td>
+        <td className="px-2 py-1.5 text-sm whitespace-nowrap">{row.label}</td>
       )}
       {cols.map(col =>
         col.key === 'difference' ? (
           <DiffCell key={col.key} value={row.difference} />
         ) : (
-          <td key={col.key} className={`px-3 py-1.5 text-right text-sm ${row.subRow ? 'text-text-primary/60 italic' : ''}`}>{col.getter(row)}</td>
+          <td key={col.key} className={`px-2 py-1.5 text-right text-sm ${row.subRow ? 'text-text-primary/60 italic' : ''}`}>{col.getter(row)}</td>
         )
       )}
     </tr>
@@ -58,12 +59,12 @@ function SummaryRow({ row, bgClass, cols, view }) {
 function TotalRow({ label, data, cols, borderClass = 'border-t-2 border-accent' }) {
   return (
     <tr className={`${borderClass} bg-dark-bg font-semibold`}>
-      <td className="px-3 py-2 text-accent text-sm">{label}</td>
+      <td className="px-2 py-2 text-accent text-sm whitespace-nowrap">{label}</td>
       {cols.map(col =>
         col.key === 'difference' ? (
           <DiffCell key={col.key} value={data.difference} />
         ) : (
-          <td key={col.key} className="px-3 py-2 text-right text-sm">{col.getter(data)}</td>
+          <td key={col.key} className="px-2 py-2 text-right text-sm">{col.getter(data)}</td>
         )
       )}
     </tr>
@@ -126,6 +127,7 @@ export default function SummaryPanel() {
     portfolioPct: mainRows.reduce((s, r) => s + r.portfolioPct, 0),
     overallDollar: overallTotal,
     overallPct: mainRows.reduce((s, r) => s + r.overallPct, 0),
+    targetDollar: mainRows.reduce((s, r) => s + r.targetDollar, 0),
     targetPct: mainRows.reduce((s, r) => s + r.targetPct, 0),
     reallocation: mainRows.reduce((s, r) => s + r.reallocation, 0),
     difference: mainRows.reduce((s, r) => s + r.portfolioPct, 0) - mainRows.reduce((s, r) => s + r.targetPct, 0),
@@ -181,15 +183,15 @@ export default function SummaryPanel() {
         </div>
       </div>
 
-      <div className="flex gap-8 flex-wrap">
+      <div className="flex gap-6 flex-wrap">
         {/* Table */}
-        <div className="flex-1 min-w-[600px]">
+        <div className="flex-1">
           <table className="w-full">
             <thead>
               <tr className="bg-header-bg">
-                <th className="px-3 py-2 text-xs font-medium text-text-primary/90 text-left">Category</th>
+                <th className="px-2 py-2 text-xs font-medium text-text-primary/90 text-left">Category</th>
                 {visibleCols.map(col => (
-                  <th key={col.key} className="px-3 py-2 text-xs font-medium text-text-primary/90 text-right whitespace-nowrap">{col.label}</th>
+                  <th key={col.key} className="px-2 py-2 text-xs font-medium text-text-primary/90 text-right whitespace-nowrap">{col.label}</th>
                 ))}
               </tr>
             </thead>
@@ -200,7 +202,7 @@ export default function SummaryPanel() {
                 return (
                   <tbody key={section.name}>
                     <tr className="bg-section-bg">
-                      <td colSpan={visibleCols.length + 1} className="px-3 py-1.5 text-sm font-semibold text-steel-blue border-l-2 border-steel-blue">
+                      <td colSpan={visibleCols.length + 1} className="px-2 py-1.5 text-sm font-semibold text-steel-blue border-l-2 border-steel-blue">
                         {section.name}
                       </td>
                     </tr>

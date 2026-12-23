@@ -57,6 +57,18 @@ describe('getSummaryData views', () => {
     expect(row(rows, 'Foreign').portfolioDollar).toBe(150);
   });
 
+  it('states each target in dollars, so Target $ less Portfolio $ is the reallocation', () => {
+    for (const view of ['condensed', 'model']) {
+      const { rows, total } = getSummaryData(accounts, profile, {}, view);
+      const main = rows.filter(r => !r.subRow);
+      for (const r of main) expect(r.targetDollar - r.portfolioDollar).toBeCloseTo(r.reallocation, 6);
+      expect(main.reduce((s, r) => s + r.targetDollar, 0)).toBeCloseTo(total, 6);
+      expect(row(rows, 'Municipal Bonds').targetDollar).toBeNull();
+      const sections = summarySections(view).map(s => getSectionTotal(rows, s.categories).targetDollar);
+      expect(sections.reduce((s, v) => s + v, 0)).toBeCloseTo(total, 6);
+    }
+  });
+
   it('still counts municipal bonds toward the core bond target', () => {
     const { rows } = getSummaryData(accounts, profile, {}, 'model');
     expect(row(rows, 'Investment Grade')).toMatchObject({ label: 'Global Intermediate Bonds', portfolioDollar: 300 });

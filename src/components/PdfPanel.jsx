@@ -62,11 +62,12 @@ const stylesCache = {
 };
 
 const ALL_SUM_COLS = [
-  { key: 'category', label: 'Category', width: 30, align: 'left', toggleable: false },
+  { key: 'category', label: 'Category', width: 40, align: 'left', toggleable: false },
   { key: 'portfolioDollar', label: 'Portfolio $', width: 16, align: 'right', toggleable: true },
   { key: 'portfolioPct', label: 'Portfolio %', width: 14, align: 'right', toggleable: true },
   { key: 'overallDollar', label: 'Overall $', width: 16, align: 'right', toggleable: true },
   { key: 'overallPct', label: 'Overall %', width: 14, align: 'right', toggleable: true },
+  { key: 'targetDollar', label: 'Target $', width: 16, align: 'right', toggleable: true },
   { key: 'targetPct', label: 'Target %', width: 14, align: 'right', toggleable: true },
   { key: 'reallocation', label: 'Reallocation $', width: 18, align: 'right', toggleable: true },
   { key: 'difference', label: 'Difference %', width: 16, align: 'right', toggleable: true },
@@ -104,6 +105,7 @@ const PDF_OPTION_DEFAULTS = {
     portfolioPct: true,
     overallDollar: true,
     overallPct: true,
+    targetDollar: true,
     targetPct: true,
     reallocation: true,
     difference: true,
@@ -239,6 +241,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     portfolioPct: mainRows.reduce((s, r) => s + r.portfolioPct, 0),
     overallDollar: overallTotal,
     overallPct: mainRows.reduce((s, r) => s + r.overallPct, 0),
+    targetDollar: mainRows.reduce((s, r) => s + r.targetDollar, 0),
     targetPct: mainRows.reduce((s, r) => s + r.targetPct, 0),
     reallocation: mainRows.reduce((s, r) => s + r.reallocation, 0),
     difference: mainRows.reduce((s, r) => s + r.portfolioPct, 0) - mainRows.reduce((s, r) => s + r.targetPct, 0),
@@ -269,6 +272,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     portfolioPct: (row) => formatPercent(row.portfolioPct),
     overallDollar: (row) => formatCurrency(row.overallDollar),
     overallPct: (row) => formatPercent(row.overallPct),
+    targetDollar: (row) => (row.targetDollar == null ? '—' : formatCurrency(row.targetDollar)),
     targetPct: (row) => (row.targetPct == null ? '—' : formatPercent(row.targetPct)),
     reallocation: (row) => (row.reallocation == null ? '—' : formatCurrency(row.reallocation)),
     difference: (row) => (row.difference == null ? '—' : formatPercent(row.difference)),
