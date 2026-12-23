@@ -78,17 +78,56 @@ export function classifyImported(row, { accounts, customSecurities, resolvedSecu
   const t = holding.ticker?.toUpperCase().trim();
   if (!t || (holding.style && holding.style !== TICKER_DB[t]?.style)) return holding;
 
-  const custom = customSecurities[t];
+  // One custom security or lookup cannot speak for every private investment
+  const shared = t === NO_SYMBOL;
+  const custom = !shared && customSecurities[t];
   if (custom) return { ...holding, securityName: custom.name || holding.securityName, style: `Custom: ${t}` };
 
-  const resolved = resolvedSecurities[t];
+  const resolved = !shared && resolvedSecurities[t];
   const match = findSessionHolding(accounts, t, null, holding.securityName)
     || (resolved && (resolved.override || !TICKER_DB[t])
       ? { securityName: resolved.name, style: resolved.style } : null);
-  if (!match) return t === NO_SYMBOL ? { ...holding, style: 'Other Alternatives' } : holding;
+  if (!match) return shared ? { ...holding, style: 'Other Alternatives' } : holding;
   return correctStyle({
     ...holding,
     securityName: properName(match.securityName, t) || holding.securityName,
     style: match.style || holding.style,
   });
+}
+
+/**
+ * Before 2026-12-22 an import gave every "NO NUMBER" holding the name of the
+ * first one in the session, and files saved then still carry it. The price is
+ * the only clue left: an exact match with one other private investment names
+ * the lot. A lot with no price cannot be named, so it stops borrowing one.
+ * Round prices prove nothing, since many private funds sit at $1.00.
+ */
+export function repairPrivateNames(accounts) {
+  const nameOf = h => h.securityName?.trim().toUpperCase() || '';
+  const lots = accounts.flatMap(a => a.holdings || [])
+    .filter(h => h.ticker?.toUpperCase().trim() === NO_SYMBOL && nameOf(h));
+  const notes = [];
+
+  const repaired = accounts.map(account => ({
+    ...account,
+    holdings: (account.holdings || []).map(h => {
+      if (!lots.includes(h)) return h;
+      const price = h.price || 0;
+      const pricedElsewhere = lots.some(l => nameOf(l) === nameOf(h) && l.price > 0 && l.price !== price);
+      if (!pricedElsewhere) return h;
+
+      let securityName;
+      if (price === 0) {
+        securityName = `Unidentified Private Investment (${h.quantity || 0} units)`;
+        notes.push(`${account.name}: ${h.quantity || 0} units with no price were saved as ${h.securityName}, probably by mistake. Please enter the right name.`);
+      } else {
+        const others = lots.filter(l => l.price === price && nameOf(l) !== nameOf(h));
+        if (Number.isInteger(price) || new Set(others.map(nameOf)).size !== 1) return h;
+        securityName = others[0].securityName;
+        notes.push(`${account.name}: ${h.quantity} units at $${price} were saved as ${h.securityName}. The price matches ${securityName}, so they now carry that name.`);
+      }
+      return { ...h, securityName };
+    }),
+  }));
+  return { accounts: repaired, notes };
 }

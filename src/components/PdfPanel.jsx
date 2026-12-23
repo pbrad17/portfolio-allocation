@@ -154,8 +154,8 @@ const ALL_POS_COLS = [
   { key: 'current', label: 'Mkt Value', width: 11, align: 'right' },
   { key: 'change', toggle: 'change', label: 'Change', width: 10, align: 'right' },
   { key: 'postValue', toggle: 'postValue', label: 'Post Value', width: 11, align: 'right' },
-  { key: 'pct', label: '% Hhld', width: 7, align: 'right' },
   { key: 'unrealized', toggle: 'unrealized', label: 'Unrl. G/L', width: 11, align: 'right' },
+  { key: 'pct', label: '% Hhld', width: 7, align: 'right' },
   { key: 'location', label: 'Location', width: 10, align: 'left' },
 ];
 

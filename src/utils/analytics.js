@@ -153,8 +153,8 @@ export function getConcentration(accounts, thresholds = DEFAULT_CONCENTRATION) {
 // ---------------------------------------------------------------------------
 
 export function getWashSaleRisks(accounts, asOf) {
-  const sells = new Map(); // ticker -> [{ account, loss }]
-  const buys = new Map();  // ticker -> [{ account, amount, sheltered }]
+  const sells = new Map(); // security -> [{ account, loss }]
+  const buys = new Map();  // security -> [{ account, amount, sheltered }]
 
   for (const acct of accounts || []) {
     const sheltered = isSheltered(acct);
@@ -162,30 +162,31 @@ export function getWashSaleRisks(accounts, asOf) {
       const ticker = h.ticker?.toUpperCase().trim();
       if (!ticker || isCashTicker(ticker) || isManagedAccount(h)) continue;
       const change = h.proposedChange || 0;
+      const key = ticker === NO_SYMBOL ? `name:${h.securityName?.trim().toUpperCase()}` : ticker;
 
       if (change < 0 && !sheltered) {
         // Only a taxable sale can produce a deductible loss to lose
         const realized = getRealizedGain(h, asOf);
         if (realized && realized.amount < 0) {
-          const list = sells.get(ticker) || [];
-          list.push({ account: acct.name, loss: realized.amount, securityName: h.securityName || '' });
-          sells.set(ticker, list);
+          const list = sells.get(key) || [];
+          list.push({ ticker, account: acct.name, loss: realized.amount, securityName: h.securityName || '' });
+          sells.set(key, list);
         }
       } else if (change > 0) {
-        const list = buys.get(ticker) || [];
+        const list = buys.get(key) || [];
         list.push({ account: acct.name, amount: change, sheltered, taxLabel: taxStatusLabel(acct) });
-        buys.set(ticker, list);
+        buys.set(key, list);
       }
     }
   }
 
   const risks = [];
-  for (const [ticker, sellList] of sells) {
-    const buyList = buys.get(ticker);
+  for (const [key, sellList] of sells) {
+    const buyList = buys.get(key);
     if (!buyList || buyList.length === 0) continue;
     const shelteredBuys = buyList.filter(b => b.sheltered);
     risks.push({
-      ticker,
+      ticker: sellList[0].ticker,
       securityName: sellList[0].securityName,
       lossAmount: sellList.reduce((s, x) => s + x.loss, 0),
       sellAccounts: sellList.map(x => x.account),

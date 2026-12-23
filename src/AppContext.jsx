@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { TICKER_DB } from './data/tickerDb';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './utils/nameSimilarity';
-import { findSessionHolding, classifyImported, correctStyle } from './utils/sessionLookup';
+import { findSessionHolding, classifyImported, correctStyle, repairPrivateNames } from './utils/sessionLookup';
 import { todayIso } from './utils/formatting';
 import { isUsdQuote } from './utils/priceStatus';
 import { isFetchableTicker } from './utils/expenses';
@@ -556,7 +556,9 @@ export function AppProvider({ children }) {
     }
   }, [resolveTicker]);
 
+  // Returns notes on anything put right, for the advisor to read
   const loadSession = useCallback((data) => {
+    const { accounts: loaded, notes } = repairPrivateNames(data.accounts);
     setSessionEpoch(n => n + 1);
     // Start from blank, never from the previous client: old files lack fields.
     // Quotes start over too, since the file brings its own prices.
@@ -567,7 +569,7 @@ export function AppProvider({ children }) {
       setResolvedSecurities(prev => ({ ...prev, ...data.resolvedSecurities }));
     }
     holdingIdCounter = 1;
-    setAccounts(data.accounts.map(acct => withInferredTaxStatus({
+    setAccounts(loaded.map(acct => withInferredTaxStatus({
       ...acct,
       // Backward compat: session files older than v1.3 lack the managed flag
       managed: acct.managed !== false ? true : false,
@@ -579,6 +581,7 @@ export function AppProvider({ children }) {
         id: holdingIdCounter++,
       })),
     })));
+    return notes;
   }, []);
 
   // Apply a /api/quotes response to all price stores: in-memory TICKER_DB,

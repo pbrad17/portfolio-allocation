@@ -88,7 +88,8 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   cash and answers a different question.
 - `src/utils/pieGeometry.js` — pure slice/wall math for the 3D summary pie.
   The visible side wall is the FRONT rim only (angles 0..π); walls are
-  depth-sorted so nearer ones paint last. NOTE: `PieChartWidget` is always
+  depth-sorted so nearer ones paint last. `spreadLabels` separates the labels
+  and makes the chart taller when one side is too full, so none is cut. NOTE: `PieChartWidget` is always
   mounted (hidden) for PDF capture, so a throw in it blanks the whole app.
 - `src/utils/importTable.js` — shared import core (header located under
   custodian preambles, column synonyms, Schwab/Fidelity quirks, TICKER_DB
@@ -205,6 +206,9 @@ changes box sizes, which is what keeps the PDF out of scope.
 - `src/utils/ticker.js` — share classes: Schwab `BRK/B`, Yahoo `BRK-B`, stored
   as `BRK.B`. `NO NUMBER` is Schwab's symbol for EVERY third-party-reported
   private investment: match those by name, default Other Alternatives, no quote.
+  Never key anything on that symbol alone (import, grouping, concentration, wash
+  sales). Files saved before 2026-12-22 can hold several under one borrowed name:
+  `repairPrivateNames` (sessionLookup.js) puts them right on load and says so.
 - Separately managed accounts are entered as ONE row ("MUNISMA", "AB Muni SMA
   Account") standing for many securities. `isManagedAccount` (`ticker.js`) finds
   them by "SMA" / "separately managed" in the name, or a ticker of 6+ characters

@@ -213,10 +213,10 @@ export default function PositionsPanel() {
               <th className="px-2 py-1.5 font-medium text-text-primary/90 text-right">Price</th>
               <th className="px-2 py-1.5 font-medium text-text-primary/90 text-right">Current</th>
               <th className="px-2 py-1.5 font-medium text-text-primary/90 text-right">Proposed</th>
-              <SortHeader label="Post value" sortKey="value" align="right" {...col} />
+              <SortHeader label="Post Value" sortKey="value" align="right" {...col} />
+              <SortHeader label="Unrealized" sortKey="unrealized" align="right" {...col} />
               <th className="px-2 py-1.5 font-medium text-text-primary/90 text-right">% Hhld</th>
               <th className="px-2 py-1.5 font-medium text-text-primary/90 text-left" title="Share of this position sitting in taxable / tax-deferred / tax-free accounts">Location</th>
-              <SortHeader label="Unrealized" sortKey="unrealized" align="right" {...col} />
             </tr>
           </thead>
           <tbody>
@@ -294,8 +294,6 @@ export default function PositionsPanel() {
                       : (p.proposedChange > 0 ? '+' : '') + formatCurrency(p.proposedChange)}
                   </td>
                   <td className="px-2 py-1.5 text-right font-medium">{formatCurrency(p.postValue)}</td>
-                  <td className="px-2 py-1.5 text-right text-text-primary/70">{formatPercent(p.pct)}</td>
-                  <td className="px-2 py-1.5"><LocationBar position={p} /></td>
                   <td className="px-2 py-1.5 text-right">
                     <GainCell
                       value={p.unrealizedGain}
@@ -304,6 +302,8 @@ export default function PositionsPanel() {
                       lotCount={p.lotCount}
                     />
                   </td>
+                  <td className="px-2 py-1.5 text-right text-text-primary/70">{formatPercent(p.pct)}</td>
+                  <td className="px-2 py-1.5"><LocationBar position={p} /></td>
                 </tr>,
                 isOpen && (
                   <tr key={`${p.key}-lots`} className="border-b border-border-light bg-alt-bg/20">
@@ -318,8 +318,8 @@ export default function PositionsPanel() {
                             <th className="px-2 py-1 text-right font-medium">Price</th>
                             <th className="px-2 py-1 text-right font-medium">Current</th>
                             <th className="px-2 py-1 text-right font-medium">Proposed</th>
-                            <th className="px-2 py-1 text-right font-medium">Post value</th>
-                            <th className="px-2 py-1 text-right font-medium">Cost basis</th>
+                            <th className="px-2 py-1 text-right font-medium">Post Value</th>
+                            <th className="px-2 py-1 text-right font-medium">Cost Basis</th>
                             <th className="px-2 py-1 text-right font-medium">Unrealized</th>
                             <th className="px-2 py-1 text-right font-medium">Acquired</th>
                           </tr>

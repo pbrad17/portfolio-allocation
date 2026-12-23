@@ -104,6 +104,40 @@ export function labelLines(name) {
   return [name.slice(0, at), name.slice(at + 1)];
 }
 
+/** Height of one line of a label's name. */
+export const LABEL_LINE = 11;
+
+/**
+ * Move the labels on each side of the pie apart, in place, and return the
+ * chart height they need: the usual one, or more when a side is too full.
+ */
+export function spreadLabels(sides, height) {
+  const extra = l => (labelLines(l.slice.name).length - 1) * LABEL_LINE;
+  // A name and its percentage span about 13px, so 22px left neighbors almost
+  // touching. A name on two lines needs one line more.
+  const gapAbove = l => 27 + extra(l);
+  const TOP = 14;
+  const BOTTOM = 14; // the percentage is printed 11px below y
+  const needed = side => side.reduce((sum, l, i) => sum + (i === 0 ? TOP + extra(l) : gapAbove(l)), BOTTOM);
+
+  for (const side of sides) side.sort((a, b) => a.y - b.y);
+  const full = Math.max(height, ...sides.map(needed));
+  for (const side of sides) {
+    let y = -Infinity;
+    for (const [i, l] of side.entries()) {
+      l.y = Math.max(l.y, i === 0 ? TOP + extra(l) : y + gapAbove(l));
+      y = l.y;
+    }
+    // Whatever ran past the bottom pushes the ones above it back up
+    let limit = full - BOTTOM;
+    for (let i = side.length - 1; i >= 0; i--) {
+      side[i].y = Math.min(side[i].y, limit);
+      limit = side[i].y - gapAbove(side[i]);
+    }
+  }
+  return full;
+}
+
 /** Wedge on the top face. */
 export function sliceTopPath(cx, cy, rx, ry, startAngle, endAngle) {
   const sweep = endAngle - startAngle;

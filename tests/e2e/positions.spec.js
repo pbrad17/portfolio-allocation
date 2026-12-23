@@ -101,11 +101,11 @@ test.describe('Household Positions tab', () => {
 
     // VTEB has no basis anywhere -> no gain figure at all
     const vtebCells = await row(page, 'VTEB').locator('td').allInnerTexts();
-    expect(vtebCells[12]).toBe('—');
+    expect(vtebCells[10]).toBe('—');
 
     // Apple has basis on one of its two lots -> the gain on that lot, flagged
     const aaplCells = await row(page, 'AAPL').locator('td').allInnerTexts();
-    expect(aaplCells[12]).toBe('+$5,000*');
+    expect(aaplCells[10]).toBe('+$5,000*');
     await expect(page.locator('text=/covers.*only the lots that do have basis/')).toBeVisible();
   });
 
@@ -216,4 +216,27 @@ test.describe('Household Positions tab', () => {
     await page.click('nav button:has-text("Summary")');
     await expect(page.locator('h2')).toBeVisible();
   });
+});
+
+test('Unrealized sits right after Post Value', async ({ page }) => {
+  await boot(page, { quotes: {} });
+  await load(page, APPLE_IN_TWO_ACCOUNTS);
+  await goPositions(page);
+  const heads = (await page.locator('thead').first().locator('th').allInnerTexts()).map(t => t.replace(/[^A-Za-z% ]/g, '').trim());
+  expect(heads.slice(-4)).toEqual(['Post Value', 'Unrealized', '% Hhld', 'Location']);
+  // Heading and figure move together: 100 shares at $200 bought for $15,000
+  await expect(row(page, 'AAPL').locator('td').nth(10)).toContainText('5,000');
+});
+
+test('a private investment saved under another one\'s name is put right, and says so', async ({ page }) => {
+  const { dialogs } = await boot(page, { quotes: {} });
+  const lot = (securityName, quantity, price) => holding({ ticker: 'NO NUMBER', securityName, style: 'Other Alternatives', quantity, price });
+  await load(page, session([
+    { id: 1, name: 'Trust A', managed: true, holdings: [lot('FUND ONE LLC', 1000, 1), lot('FUND TWO CORP', 400, 9.66)] },
+    { id: 2, name: 'Trust B', managed: true, holdings: [lot('FUND ONE LLC', 500, 9.66), lot('FUND ONE LLC', 18, 0)] },
+  ]));
+  await goPositions(page);
+  await expect(page.locator('tbody tr', { hasText: 'Fund Two Corp' })).toContainText('900.00');
+  await expect(page.locator('tbody tr', { hasText: 'Unidentified Private Investment (18 units)' })).toHaveCount(1);
+  expect(dialogs.join()).toContain('Trust B');
 });

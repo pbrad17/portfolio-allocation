@@ -3,7 +3,7 @@ import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { getSummaryData } from '../utils/calculations';
 import { PIE_COLORS } from '../data/colors';
-import { buildSlices, labelLines, sideWalls, sliceTopPath, sideWallPath } from '../utils/pieGeometry';
+import { LABEL_LINE, buildSlices, labelLines, spreadLabels, sideWalls, sliceTopPath, sideWallPath } from '../utils/pieGeometry';
 
 const WIDTH = 600;
 const HEIGHT = 460;
@@ -33,8 +33,34 @@ function Pie3DChart({ data, theme }) {
   // Back-to-front so nearer walls paint over farther ones
   const walls = sideWalls(slices);
 
+  const labelRadius = RX + 50;
+  const labelRY = RY + 55;
+
+  // Build label position array
+  const LEFT_MIN = 5;
+  const RIGHT_MAX = WIDTH - 5;
+  const labels = slices
+    .filter(slice => slice.share >= 0.02)
+    .map(slice => {
+      let x = CX + labelRadius * Math.cos(slice.midAngle);
+      const y = CY + labelRY * Math.sin(slice.midAngle);
+      const edgeX = CX + RX * Math.cos(slice.midAngle);
+      const edgeY = CY + RY * Math.sin(slice.midAngle);
+      const elbowX = CX + (RX + 20) * Math.cos(slice.midAngle);
+      const elbowY = CY + (RY + 14) * Math.sin(slice.midAngle);
+      const anchor = x > CX ? 'start' : 'end';
+      // Clamp x so text doesn't clip outside SVG
+      if (anchor === 'end') x = Math.max(x, LEFT_MIN);
+      else x = Math.min(x, RIGHT_MAX);
+      return { slice, x, y, origY: y, edgeX, edgeY, elbowX, elbowY, anchor };
+    });
+
+  const leftLabels = labels.filter(l => l.x <= CX);
+  const rightLabels = labels.filter(l => l.x > CX);
+  const height = spreadLabels([leftLabels, rightLabels], HEIGHT);
+
   return (
-    <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+    <svg width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`}>
       {/* Extruded side walls — front rim only, painted back to front */}
       {walls.map((wall, i) => {
         const d = sideWallPath(CX, CY, RX, RY, DEPTH, wall.start, wall.end);
@@ -67,91 +93,26 @@ function Pie3DChart({ data, theme }) {
       {/* Top face highlight */}
       <ellipse cx={CX} cy={CY} rx={RX * 0.3} ry={RY * 0.3} fill="white" opacity={0.05} />
 
-      {/* Labels with collision resolution */}
-      {(() => {
-        // Each label is two lines (name + percent) spanning ~13px, so a 22px
-        // gap left them almost touching once several small sleeves collided
-        // on the same side. A name on two lines needs one line more.
-        const LINE = 11;
-        const extra = l => (labelLines(l.slice.name).length - 1) * LINE;
-        const gapAbove = l => 27 + extra(l);
-        const labelRadius = RX + 50;
-        const labelRY = RY + 55;
-
-        // Build label position array
-        const LEFT_MIN = 5;
-        const RIGHT_MAX = WIDTH - 5;
-        const labels = slices
-          .filter(slice => slice.share >= 0.02)
-          .map(slice => {
-            let x = CX + labelRadius * Math.cos(slice.midAngle);
-            const y = CY + labelRY * Math.sin(slice.midAngle);
-            const edgeX = CX + RX * Math.cos(slice.midAngle);
-            const edgeY = CY + RY * Math.sin(slice.midAngle);
-            const elbowX = CX + (RX + 20) * Math.cos(slice.midAngle);
-            const elbowY = CY + (RY + 14) * Math.sin(slice.midAngle);
-            const anchor = x > CX ? 'start' : 'end';
-            // Clamp x so text doesn't clip outside SVG
-            if (anchor === 'end') x = Math.max(x, LEFT_MIN);
-            else x = Math.min(x, RIGHT_MAX);
-            return { slice, x, y, origY: y, edgeX, edgeY, elbowX, elbowY, anchor };
-          });
-
-        // Resolve collisions per side
-        function resolveCollisions(group) {
-          if (group.length < 2) return group;
-          group.sort((a, b) => a.y - b.y);
-          // Forward pass: push down
-          for (let i = 1; i < group.length; i++) {
-            if (group[i].y - group[i - 1].y < gapAbove(group[i])) {
-              group[i].y = group[i - 1].y + gapAbove(group[i]);
-            }
-          }
-          // Backward pass: clamp to bottom, push up
-          const maxY = HEIGHT - 10;
-          for (let i = group.length - 1; i >= 0; i--) {
-            if (group[i].y > maxY) group[i].y = maxY;
-            if (i < group.length - 1 && group[i + 1].y - group[i].y < gapAbove(group[i + 1])) {
-              group[i].y = group[i + 1].y - gapAbove(group[i + 1]);
-            }
-          }
-          // The backward pass can push the topmost labels off the canvas —
-          // clamp and re-space downward so nothing clips at the top edge.
-          for (let i = 0; i < group.length; i++) {
-            const minY = 14 + extra(group[i]);
-            if (group[i].y < minY) group[i].y = minY;
-            if (i > 0 && group[i].y - group[i - 1].y < gapAbove(group[i])) {
-              group[i].y = group[i - 1].y + gapAbove(group[i]);
-            }
-          }
-          return group;
-        }
-
-        const leftLabels = resolveCollisions(labels.filter(l => l.x <= CX));
-        const rightLabels = resolveCollisions(labels.filter(l => l.x > CX));
-        const resolved = [...leftLabels, ...rightLabels];
-
-        return resolved.map(l => {
-          const pct = (l.slice.value * 100).toFixed(1);
-          const lines = labelLines(l.slice.name);
-          return (
-            <g key={`label-${l.slice.index}`}>
-              <polyline
-                points={`${l.edgeX},${l.edgeY} ${l.elbowX},${l.elbowY} ${l.x},${l.y}`}
-                stroke={textColor} strokeWidth={0.8} opacity={0.4} fill="none"
-              />
-              {lines.map((line, i) => (
-                <text key={line} x={l.x} y={l.y - 2 - LINE * (lines.length - 1 - i)} fill={textColor} textAnchor={l.anchor} fontSize={10} fontWeight="600">
-                  {line}
-                </text>
-              ))}
-              <text x={l.x} y={l.y + 11} fill={textColor} textAnchor={l.anchor} fontSize={9} opacity={0.65}>
-                {pct}%
+      {[...leftLabels, ...rightLabels].map(l => {
+        const pct = (l.slice.value * 100).toFixed(1);
+        const lines = labelLines(l.slice.name);
+        return (
+          <g key={`label-${l.slice.index}`}>
+            <polyline
+              points={`${l.edgeX},${l.edgeY} ${l.elbowX},${l.elbowY} ${l.x},${l.y}`}
+              stroke={textColor} strokeWidth={0.8} opacity={0.4} fill="none"
+            />
+            {lines.map((line, i) => (
+              <text key={line} x={l.x} y={l.y - 2 - LABEL_LINE * (lines.length - 1 - i)} fill={textColor} textAnchor={l.anchor} fontSize={10} fontWeight="600">
+                {line}
               </text>
-            </g>
-          );
-        });
-      })()}
+            ))}
+            <text x={l.x} y={l.y + 11} fill={textColor} textAnchor={l.anchor} fontSize={9} opacity={0.65}>
+              {pct}%
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }

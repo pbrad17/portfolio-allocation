@@ -129,8 +129,11 @@ export default function SessionControls() {
       if (hasUnsaved() && !window.confirm(
         'This session has changes you have not exported. Loading another session will replace them. Load anyway?'
       )) return;
-      loadSession(data);
-      alert(`Session loaded: ${data.assumptions?.clientName || 'Unknown'} — ${data.assumptions?.asOfDate || 'N/A'}`);
+      const notes = loadSession(data);
+      alert([
+        `Session loaded: ${data.assumptions?.clientName || 'Unknown'} — ${data.assumptions?.asOfDate || 'N/A'}`,
+        ...(notes.length > 0 ? ['Private investment names to check:', ...notes, 'Export the session to keep these names.'] : []),
+      ].join('\n\n'));
     } catch {
       alert(`${file.name} was not loaded: it is not a readable JSON file. Nothing was changed.`);
     }

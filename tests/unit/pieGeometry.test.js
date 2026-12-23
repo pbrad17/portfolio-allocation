@@ -3,7 +3,7 @@ import { displayName, summarySections } from '../../src/data/styleMapping';
 import { labelLines } from '../../src/utils/pieGeometry';
 import {
   TAU, normalizeAngle, buildSlices, frontArcSegments, sideWalls,
-  sliceTopPath, sideWallPath, ellipsePoint,
+  sliceTopPath, sideWallPath, ellipsePoint, spreadLabels,
 } from '../../src/utils/pieGeometry.js';
 
 const near = (a, b) => expect(a).toBeCloseTo(b, 9);
@@ -232,5 +232,25 @@ describe('labelLines', () => {
         for (const line of labelLines(displayName(c, 'model'))) expect(line.length).toBeLessThanOrEqual(20);
       }
     }
+  });
+});
+
+describe('spreadLabels', () => {
+  const label = (y, name = 'Cash') => ({ y, slice: { name } });
+  const bottom = l => l.y + 11; // baseline of the percentage under the name
+
+  it('keeps the usual height, and the last percentage inside it', () => {
+    const group = [label(440), label(455)];
+    expect(spreadLabels([group], 460)).toBe(460);
+    expect(Math.max(...group.map(bottom))).toBeLessThan(460);
+  });
+
+  it('grows the chart rather than cut a label when one side is full', () => {
+    const group = Array.from({ length: 18 }, (_, i) => label(200 + i, i % 3 ? 'Cash' : 'Selectively Hedged Global Income'));
+    const height = spreadLabels([group, []], 460);
+    expect(height).toBeGreaterThan(460);
+    expect(group[0].y).toBeGreaterThanOrEqual(25);
+    expect(bottom(group.at(-1))).toBeLessThan(height);
+    for (let i = 1; i < group.length; i++) expect(group[i].y - group[i - 1].y).toBeGreaterThanOrEqual(27);
   });
 });
