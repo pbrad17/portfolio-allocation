@@ -3,7 +3,7 @@ import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { getSummaryData } from '../utils/calculations';
 import { PIE_COLORS } from '../data/colors';
-import { LABEL_LINE, buildSlices, labelLines, spreadLabels, sideWalls, sliceTopPath, sideWallPath } from '../utils/pieGeometry';
+import { LABEL_LINE, layoutPie, sideWalls, sliceTopPath, sideWallPath } from '../utils/pieGeometry';
 
 const WIDTH = 600;
 const HEIGHT = 460;
@@ -26,38 +26,11 @@ function darkenColor(hex, factor = 0.6) {
 function Pie3DChart({ data, theme }) {
   const textColor = theme === 'light' ? '#1A2E3D' : '#FFFFFF';
 
-  const slices = buildSlices(data).map(s => ({
-    ...s,
-    color: PIE_COLORS[s.index % PIE_COLORS.length],
-  }));
+  const { slices, labels, height } = layoutPie(
+    data, { height: HEIGHT, cx: CX, cy: CY, rx: RX, ry: RY, depth: DEPTH });
+  for (const s of slices) s.color = PIE_COLORS[s.index % PIE_COLORS.length];
   // Back-to-front so nearer walls paint over farther ones
   const walls = sideWalls(slices);
-
-  const labelRadius = RX + 50;
-  const labelRY = RY + 55;
-
-  // Build label position array
-  const LEFT_MIN = 5;
-  const RIGHT_MAX = WIDTH - 5;
-  const labels = slices
-    .filter(slice => slice.share >= 0.02)
-    .map(slice => {
-      let x = CX + labelRadius * Math.cos(slice.midAngle);
-      const y = CY + labelRY * Math.sin(slice.midAngle);
-      const edgeX = CX + RX * Math.cos(slice.midAngle);
-      const edgeY = CY + RY * Math.sin(slice.midAngle);
-      const elbowX = CX + (RX + 20) * Math.cos(slice.midAngle);
-      const elbowY = CY + (RY + 14) * Math.sin(slice.midAngle);
-      const anchor = x > CX ? 'start' : 'end';
-      // Clamp x so text doesn't clip outside SVG
-      if (anchor === 'end') x = Math.max(x, LEFT_MIN);
-      else x = Math.min(x, RIGHT_MAX);
-      return { slice, x, y, origY: y, edgeX, edgeY, elbowX, elbowY, anchor };
-    });
-
-  const leftLabels = labels.filter(l => l.x <= CX);
-  const rightLabels = labels.filter(l => l.x > CX);
-  const height = spreadLabels([leftLabels, rightLabels], HEIGHT);
 
   return (
     <svg width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`}>
@@ -93,23 +66,25 @@ function Pie3DChart({ data, theme }) {
       {/* Top face highlight */}
       <ellipse cx={CX} cy={CY} rx={RX * 0.3} ry={RY * 0.3} fill="white" opacity={0.05} />
 
-      {[...leftLabels, ...rightLabels].map(l => {
+      {labels.map(l => {
         const pct = (l.slice.value * 100).toFixed(1);
-        const lines = labelLines(l.slice.name);
         return (
           <g key={`label-${l.slice.index}`}>
             <polyline
-              points={`${l.edgeX},${l.edgeY} ${l.elbowX},${l.elbowY} ${l.x},${l.y}`}
+              points={`${l.edgeX},${l.edgeY} ${l.elbowX},${l.elbowY} ${l.x + (l.right ? -3 : 3)},${l.y - 3}`}
               stroke={textColor} strokeWidth={0.8} opacity={0.4} fill="none"
             />
-            {lines.map((line, i) => (
-              <text key={line} x={l.x} y={l.y - 2 - LABEL_LINE * (lines.length - 1 - i)} fill={textColor} textAnchor={l.anchor} fontSize={10} fontWeight="600">
+            {l.lines.map((line, i) => (
+              <text key={line} x={l.x} y={l.y - LABEL_LINE * (l.lines.length - 1 - i)} fill={textColor} textAnchor={l.anchor} fontSize={10} fontWeight="600">
                 {line}
+                {l.compact && i === l.lines.length - 1 && <tspan fontSize={9} fontWeight="400" fillOpacity={0.65}> {pct}%</tspan>}
               </text>
             ))}
-            <text x={l.x} y={l.y + 11} fill={textColor} textAnchor={l.anchor} fontSize={9} opacity={0.65}>
-              {pct}%
-            </text>
+            {!l.compact && (
+              <text x={l.x} y={l.y + 11} fill={textColor} textAnchor={l.anchor} fontSize={9} opacity={0.65}>
+                {pct}%
+              </text>
+            )}
           </g>
         );
       })}

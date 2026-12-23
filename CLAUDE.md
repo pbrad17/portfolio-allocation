@@ -88,8 +88,11 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   cash and answers a different question.
 - `src/utils/pieGeometry.js` — pure slice/wall math for the 3D summary pie.
   The visible side wall is the FRONT rim only (angles 0..π); walls are
-  depth-sorted so nearer ones paint last. `spreadLabels` separates the labels
-  and makes the chart taller when one side is too full, so none is cut. NOTE: `PieChartWidget` is always
+  depth-sorted so nearer ones paint last. Slices run biggest to smallest, clockwise, and
+  EVERY slice has a label (advisor preferences 2026-12-22); under 3% the
+  percentage sits on the name's own line. `layoutPie` turns the pie back from 12
+  o'clock only as far as it takes to keep the label lines short, and makes the
+  chart taller when one side is too full, so none is cut. NOTE: `PieChartWidget` is always
   mounted (hidden) for PDF capture, so a throw in it blanks the whole app.
 - `src/utils/importTable.js` — shared import core (header located under
   custodian preambles, column synonyms, Schwab/Fidelity quirks, TICKER_DB

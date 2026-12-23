@@ -3,7 +3,7 @@ import { displayName, summarySections } from '../../src/data/styleMapping';
 import { labelLines } from '../../src/utils/pieGeometry';
 import {
   TAU, normalizeAngle, buildSlices, frontArcSegments, sideWalls,
-  sliceTopPath, sideWallPath, ellipsePoint, spreadLabels,
+  sliceTopPath, sideWallPath, ellipsePoint, layoutPie,
 } from '../../src/utils/pieGeometry.js';
 
 const near = (a, b) => expect(a).toBeCloseTo(b, 9);
@@ -37,6 +37,10 @@ describe('buildSlices', () => {
     const slices = buildSlices(data);
     near(slices[0].sweep, TAU * 0.5);
     near(slices[2].endAngle - slices[0].startAngle, TAU);
+  });
+
+  it('runs from the biggest slice to the smallest, whatever order it is given', () => {
+    expect(buildSlices([{ value: 20 }, { value: 50 }, { value: 30 }]).map(s => s.value)).toEqual([50, 30, 20]);
   });
 
   it('chains each slice onto the previous one', () => {
@@ -235,22 +239,52 @@ describe('labelLines', () => {
   });
 });
 
-describe('spreadLabels', () => {
-  const label = (y, name = 'Cash') => ({ y, slice: { name } });
-  const bottom = l => l.y + 11; // baseline of the percentage under the name
+describe('layoutPie', () => {
+  const pie = { width: 600, height: 460, cx: 300, cy: 200, rx: 150, ry: 100, depth: 30 };
+  const names = summarySections('model').flatMap(s => s.categories).map(c => displayName(c, 'model'));
+  const layout = values => layoutPie(values.map((value, i) => ({ name: names[i], value })), pie);
+  const cases = {
+    'a big slice and a tail of small ones': [61.9, 9, 8.3, 7.2, 3, 2.8, 2.1, 1.7, 1.3, 1, 0.8, 0.3, 0.1],
+    'every asset class, all tiny but one': names.map((_, i) => (i ? 0.5 : 90)),
+    'every asset class, all equal': names.map(() => 5),
+    'three slices': [60, 39, 1],
+    'one slice': [100],
+  };
+  // Roughly 6px a character; the percentage hangs under the name or follows it
+  const box = l => {
+    const w = 6 * Math.max(...l.lines.map(x => x.length)) + (l.compact ? 30 : 0);
+    return { left: l.anchor === 'end' ? l.x - w : l.x, right: l.anchor === 'end' ? l.x : l.x + w, top: l.top, bottom: l.bottom };
+  };
 
-  it('keeps the usual height, and the last percentage inside it', () => {
-    const group = [label(440), label(455)];
-    expect(spreadLabels([group], 460)).toBe(460);
-    expect(Math.max(...group.map(bottom))).toBeLessThan(460);
+  it.each(Object.entries(cases))('labels every slice inside the chart, none touching: %s', (_n, values) => {
+    const { labels, height } = layout(values);
+    expect(labels).toHaveLength(values.length);
+    const boxes = labels.map(box);
+    boxes.forEach((a, i) => {
+      expect(a.top).toBeGreaterThanOrEqual(0);
+      expect(a.bottom).toBeLessThanOrEqual(height);
+      for (const b of boxes.slice(i + 1)) {
+        expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true);
+      }
+    });
   });
 
-  it('grows the chart rather than cut a label when one side is full', () => {
-    const group = Array.from({ length: 18 }, (_, i) => label(200 + i, i % 3 ? 'Cash' : 'Selectively Hedged Global Income'));
-    const height = spreadLabels([group, []], 460);
-    expect(height).toBeGreaterThan(460);
-    expect(group[0].y).toBeGreaterThanOrEqual(25);
-    expect(bottom(group.at(-1))).toBeLessThan(height);
-    for (let i = 1; i < group.length; i++) expect(group[i].y - group[i - 1].y).toBeGreaterThanOrEqual(27);
+  it.each(Object.entries(cases))('keeps the text off the pie: %s', (_n, values) => {
+    for (const l of layout(values).labels) {
+      for (const y of [l.top, (l.top + l.bottom) / 2, l.bottom]) {
+        const cy = Math.min(Math.max(y, pie.cy), pie.cy + pie.depth);
+        expect(((l.x - pie.cx) / pie.rx) ** 2 + ((y - cy) / pie.ry) ** 2).toBeGreaterThan(1);
+      }
+    }
+  });
+
+  it('keeps the lines short for a normal household', () => {
+    for (const l of layout(cases['a big slice and a tail of small ones']).labels) {
+      expect(Math.hypot(l.x - l.edgeX, l.y - l.edgeY)).toBeLessThan(80);
+    }
+  });
+
+  it('starts the biggest slice at the top when nothing is crowded', () => {
+    near(layout(cases['three slices']).slices[0].startAngle, -Math.PI / 2);
   });
 });

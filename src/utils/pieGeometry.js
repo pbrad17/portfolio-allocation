@@ -21,15 +21,17 @@ export function ellipsePoint(cx, cy, rx, ry, angle) {
 }
 
 /**
- * Turn values into slices, starting at the top (-PI/2) and running clockwise.
+ * Turn values into slices, biggest first, running clockwise from `start`
+ * (the top unless told otherwise).
  * Uses an explicit loop rather than a running total captured inside .map(),
  * which is both clearer and avoids mutating a closed-over accumulator.
  */
-export function buildSlices(data) {
-  const total = (data || []).reduce((sum, d) => sum + (d.value || 0), 0);
+export function buildSlices(unsorted, start = -Math.PI / 2) {
+  const data = [...(unsorted || [])].sort((a, b) => (b.value || 0) - (a.value || 0));
+  const total = data.reduce((sum, d) => sum + (d.value || 0), 0);
   const slices = [];
-  let cursor = -Math.PI / 2;
-  for (let i = 0; i < (data || []).length; i++) {
+  let cursor = start;
+  for (let i = 0; i < data.length; i++) {
     const sweep = total > 0 ? ((data[i].value || 0) / total) * TAU : 0;
     slices.push({
       ...data[i],
@@ -107,35 +109,93 @@ export function labelLines(name) {
 /** Height of one line of a label's name. */
 export const LABEL_LINE = 11;
 
-/**
- * Move the labels on each side of the pie apart, in place, and return the
- * chart height they need: the usual one, or more when a side is too full.
- */
-export function spreadLabels(sides, height) {
-  const extra = l => (labelLines(l.slice.name).length - 1) * LABEL_LINE;
-  // A name and its percentage span about 13px, so 22px left neighbors almost
-  // touching. A name on two lines needs one line more.
-  const gapAbove = l => 27 + extra(l);
-  const TOP = 14;
-  const BOTTOM = 14; // the percentage is printed 11px below y
-  const needed = side => side.reduce((sum, l, i) => sum + (i === 0 ? TOP + extra(l) : gapAbove(l)), BOTTOM);
+// Slices below this share get a one-line label ("Cash 0.4%"): sorted by size
+// they sit side by side, and there is no room there for a line each
+const COMPACT_SHARE = 0.03;
+const GAP = 4;    // between two labels
+const EDGE = 4;   // between a label and the chart's top or bottom
+const REACH = 24; // from the pie to its labels
 
-  for (const side of sides) side.sort((a, b) => a.y - b.y);
+/**
+ * A label for every slice, moved apart so none touch, and the chart height they
+ * need: the usual one, or more when a side is too full. Each label carries its
+ * own position (x, y is the last line of the name) and its line to the pie.
+ */
+export function layoutLabels(slices, { height, cx, cy, rx, ry, depth }) {
+  const labels = slices.map(slice => {
+    const lines = labelLines(slice.name);
+    const compact = slice.share < COMPACT_SHARE;
+    const cos = Math.cos(slice.midAngle);
+    const sin = Math.sin(slice.midAngle);
+    return {
+      slice, lines, compact,
+      above: 9 + (lines.length - 1) * LABEL_LINE,
+      below: compact ? 3 : 14,
+      right: cos > 0,
+      anchor: cos > 0 ? 'start' : 'end',
+      wanted: cy + (ry + REACH) * sin + (sin > 0 ? depth : 0),
+      edgeX: cx + rx * cos,
+      edgeY: cy + ry * sin,
+      elbowX: cx + (rx + 14) * cos,
+      elbowY: cy + (ry + 14) * sin,
+    };
+  });
+
+  const sides = [true, false].map(right =>
+    labels.filter(l => l.right === right).sort((a, b) => a.wanted - b.wanted || a.slice.midAngle - b.slice.midAngle));
+  const gap = (upper, lower) => upper.below + GAP + lower.above;
+  const needed = side => side.reduce((sum, l) => sum + l.above + l.below + GAP, 2 * EDGE);
   const full = Math.max(height, ...sides.map(needed));
+
   for (const side of sides) {
-    let y = -Infinity;
-    for (const [i, l] of side.entries()) {
-      l.y = Math.max(l.y, i === 0 ? TOP + extra(l) : y + gapAbove(l));
-      y = l.y;
-    }
-    // Whatever ran past the bottom pushes the ones above it back up
-    let limit = full - BOTTOM;
-    for (let i = side.length - 1; i >= 0; i--) {
-      side[i].y = Math.min(side[i].y, limit);
-      limit = side[i].y - gapAbove(side[i]);
-    }
+    const pushDown = (from) => side.reduce((ys, l, i) => {
+      ys.push(Math.max(from[i], i ? ys[i - 1] + gap(side[i - 1], l) : EDGE + l.above));
+      return ys;
+    }, []);
+    const pushUp = (from) => {
+      const ys = [...from];
+      for (let i = side.length - 1; i >= 0; i--) {
+        ys[i] = Math.min(ys[i], i < side.length - 1 ? ys[i + 1] - gap(side[i], side[i + 1]) : full - EDGE - side[i].below);
+      }
+      return ys;
+    };
+    const wanted = side.map(l => l.wanted);
+    // Halfway between pushing all down and pushing all up keeps a crowd of
+    // labels centered on its own slices, so no line has far to go
+    const down = pushDown(wanted);
+    const up = pushUp(wanted);
+    pushUp(pushDown(down.map((y, i) => (y + up[i]) / 2))).forEach((y, i) => {
+      const l = side[i];
+      l.y = y;
+      l.top = y - l.above;
+      l.bottom = y + l.below;
+      // Follow the pie's outline at this height, wherever the label ended up
+      const off = Math.max(0, cy - l.bottom, l.top - cy - depth);
+      const reach = (rx + REACH) * Math.sqrt(Math.max(0, 1 - (off / (ry + REACH)) ** 2));
+      l.x = cx + (l.right ? 1 : -1) * Math.max(8, reach, Math.abs(l.elbowX - cx) + 4);
+    });
   }
-  return full;
+  return { labels, height: full };
+}
+
+// A line longer than this starts to run across its neighbors
+const MAX_LINE = 70;
+
+/**
+ * Slices and labels together. The biggest slice starts at the top, but many
+ * small slices would all crowd the upper left with long lines, so the pie turns
+ * back (as far as 9 o'clock) just until every line is short.
+ */
+export function layoutPie(data, pie) {
+  let best = null;
+  for (let turn = 0; turn <= 90; turn += 5) {
+    const slices = buildSlices(data, -Math.PI / 2 - (turn * Math.PI) / 180);
+    const { labels, height } = layoutLabels(slices, pie);
+    const longest = Math.max(0, ...labels.map(l => Math.hypot(l.x - l.edgeX, l.y - l.edgeY)));
+    if (!best || longest < best.longest) best = { slices, labels, height, longest };
+    if (longest <= MAX_LINE) break;
+  }
+  return best;
 }
 
 /** Wedge on the top face. */
