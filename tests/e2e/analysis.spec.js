@@ -9,7 +9,7 @@ const goAnalysis = async page => {
 test.describe('Analysis tab', () => {
   test('renders every section and reports drift against the target profile', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await enterTicker(page, TICKER(1), 'VTI');
     await setNum(page, QTY(1), '1000');
 
@@ -27,7 +27,7 @@ test.describe('Analysis tab', () => {
 
   test('flags a concentrated position', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await enterTicker(page, TICKER(1), 'VTI');
     await setNum(page, QTY(1), '1000');
 
@@ -39,7 +39,7 @@ test.describe('Analysis tab', () => {
 
   test('tolerance bands are configurable and persist', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await enterTicker(page, TICKER(1), 'VTI');
     await setNum(page, QTY(1), '1000');
     await goAnalysis(page);
@@ -49,7 +49,7 @@ test.describe('Analysis tab', () => {
     await absolute.fill('12');
     await page.waitForTimeout(150);
 
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await goAnalysis(page);
     await expect(page.locator('label:has-text("Absolute") input')).toHaveValue('12');
 
@@ -60,7 +60,7 @@ test.describe('Analysis tab', () => {
 
   test('warns about a wash sale created by the proposal', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
 
     // Taxable account: sell VTI at a loss
     await enterTicker(page, TICKER(1), 'VTI');
@@ -84,7 +84,7 @@ test.describe('Analysis tab', () => {
 
   test('flags municipal bonds parked in a retirement account', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await page.locator('label:has-text("Tax") select').selectOption('deferred');
     await enterTicker(page, TICKER(1), 'VTEB');   // Municipal Bonds in TICKER_DB
     await setNum(page, QTY(1), '1000');

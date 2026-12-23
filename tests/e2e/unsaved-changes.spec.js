@@ -11,7 +11,7 @@ test('counts edits and clears on Ctrl+S, including the field still being typed',
   await client(page).pressSequentially('Sample Client');
   await expect(badge(page)).toHaveText('1 unsaved change');
 
-  await page.click('button:has-text("Securities")');
+  await page.click('nav button:has-text("Accounts")');
   await enterTicker(page, TICKER(1), 'VTI');
   await page.click(QTY(1));
   await page.fill(QTY(1), '42');

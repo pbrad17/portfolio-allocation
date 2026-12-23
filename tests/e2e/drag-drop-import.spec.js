@@ -26,7 +26,7 @@ test.describe('drag-and-drop import', () => {
 
   test('CSV drop opens the Add-vs-Replace modal and Add keeps existing accounts', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await enterTicker(page, TICKER(1), 'VTI');
 
     await dropFiles(page, [{ name: 'holdings.csv', content: CSV_A, mime: 'text/csv' }]);
@@ -40,7 +40,7 @@ test.describe('drag-and-drop import', () => {
 
   test('multiple files merge into one import decision', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await enterTicker(page, TICKER(1), 'VTI');
 
     await dropFiles(page, [
@@ -58,7 +58,7 @@ test.describe('drag-and-drop import', () => {
     await boot(page, { quotes: {} });
     await dropFiles(page, [{ name: 'holdings.csv', content: CSV_A, mime: 'text/csv' }]);
     await expect(page.locator('text=/Import 2 holdings/')).toHaveCount(0);
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await expect(page.locator('button:has-text("Drop Test Brokerage ...123")')).toHaveCount(1);
   });
 
@@ -67,7 +67,7 @@ test.describe('drag-and-drop import', () => {
     await dropFiles(page, [{ name: 'session.json', content: sessionJson(), mime: 'application/json' }]);
     await expect(page.locator('text=Dropped Session Client')).toHaveCount(1);
     expect(dialogs.some(m => /Session loaded/.test(m))).toBe(true);
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await expect(page.locator('button:has-text("Dropped Acct")')).toHaveCount(1);
   });
 

@@ -1,6 +1,6 @@
 // Household positions — one row per security, summed across every account.
 //
-// WHY THIS EXISTS: the Securities tab is organized by ACCOUNT, which is how
+// WHY THIS EXISTS: the Accounts tab is organized by ACCOUNT, which is how
 // custodian data arrives and how trades get placed, but it cannot answer the
 // question the advisor actually asks in a review: "how much Apple does this
 // household own?" With one ticker spread across an IRA, a trust and two

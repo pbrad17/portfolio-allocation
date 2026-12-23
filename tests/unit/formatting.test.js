@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { parseAmount, todayIso } from '../../src/utils/formatting';
+import { formatPrice, formatQuantity, parseAmount, todayIso } from '../../src/utils/formatting';
 
 describe('parseAmount', () => {
   it.each([
@@ -12,6 +12,15 @@ describe('parseAmount', () => {
 
   it.each(['abc', '5k', '5%', '12/21', '.', '$', '1e999', '--5'])('refuses %j rather than guessing', (text) => {
     expect(parseAmount(text)).toBeNull();
+  });
+});
+
+describe('formatQuantity and formatPrice', () => {
+  it('group thousands with commas and add no $', () => {
+    expect(formatQuantity(3229565.17)).toBe('3,229,565.17');
+    expect(formatQuantity(12)).toBe('12.00');
+    expect(formatPrice(1321.72)).toBe('1,321.72');
+    expect(formatQuantity(null)).toBe('0.00');
   });
 });
 

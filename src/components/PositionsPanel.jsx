@@ -6,26 +6,7 @@ import {
 import SortHeader from './SortHeader';
 import { displayName } from '../data/styleMapping';
 import { formatCurrency, formatPercent, formatQuantity, formatPrice, formatDate } from '../utils/formatting';
-
-// The Securities tab unmounts on every tab change, which is what made the PDF
-// options reset constantly before they were persisted. Same pattern here, for
-// the same reason — the search box is deliberately NOT persisted, since a
-// stale filter on return would hide positions and look like missing data.
-const VIEW_KEY = 'bp-positions-view';
-
-function readView() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(VIEW_KEY));
-    if (stored && typeof stored === 'object') {
-      return {
-        sortKey: typeof stored.sortKey === 'string' ? stored.sortKey : 'value',
-        sortDir: stored.sortDir === 'asc' ? 'asc' : 'desc',
-        multiOnly: !!stored.multiOnly,
-      };
-    }
-  } catch { /* fall through to defaults */ }
-  return { sortKey: 'value', sortDir: 'desc', multiOnly: false };
-}
+import { readPositionsView, savePositionsView } from '../utils/positionsView';
 
 function Stat({ label, value, hint }) {
   return (
@@ -92,15 +73,13 @@ function GainCell({ value, complete, lotsWithBasis, lotCount }) {
 
 export default function PositionsPanel() {
   const { accounts, assumptions, summaryView } = useAppContext();
-  const [view, setView] = useState(readView);
+  const [view, setView] = useState(readPositionsView);
+  // Deliberately NOT persisted with the sort: a stale filter on return would
+  // hide positions and look like missing data.
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(() => new Set());
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(VIEW_KEY, JSON.stringify(view));
-    } catch { /* best effort */ }
-  }, [view]);
+  useEffect(() => savePositionsView(view), [view]);
 
   const data = useMemo(
     () => getHouseholdPositions(accounts, { asOf: assumptions.asOfDate, view: summaryView }),
@@ -139,7 +118,7 @@ export default function PositionsPanel() {
       <div className="max-w-3xl">
         <h2 className="text-xl font-bold text-accent">Household Positions</h2>
         <p className="text-sm text-text-primary/60 mt-3">
-          Nothing to consolidate yet. Enter holdings on the Securities tab, or import a session or a
+          Nothing to consolidate yet. Enter holdings on the Accounts tab, or import a session or a
           custodian file, and every security will be summed here across all accounts.
         </p>
         {data.unidentified.count > 0 && (

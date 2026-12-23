@@ -38,8 +38,16 @@ function separateWords(name) {
     .replace(/\b([A-Z]+)(ETF|CLASS|SELECT)\b/g, '$1 $2');
 }
 
-/** Normal capitalization for an all-caps name. Any other name is unchanged. */
-export function properName(name, ticker) {
+// Yahoo names Schwab money funds "The Charles Schwab Family of Funds - Schwab
+// Municipal Money Fund"; only the part after the dash is the fund.
+const SCHWAB_FAMILY = /^(the )?(charles schwab|schwab charles) family (of )?funds\s*-\s*(schwab )?(?=\S)/i;
+
+/**
+ * Normal capitalization for an all-caps name, without the Schwab fund family.
+ * Any other name is unchanged.
+ */
+export function properName(fullName, ticker) {
+  const name = fullName?.replace(SCHWAB_FAMILY, prefix => (/[a-z]/.test(prefix) ? 'Schwab ' : 'SCHWAB '));
   if (!name || /[a-z]/.test(name) || !/[A-Z]/.test(name)) return name;
   const text = separateWords(name);
   return text.replace(WORD_RE, (word, at) => {

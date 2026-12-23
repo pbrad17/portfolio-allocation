@@ -14,7 +14,7 @@ test('a Schwab Advisor Center export imports untouched', async ({ page }) => {
   const { dialogs } = await boot(page);
   await dropFiles(page, [file(SAC)]);
   await expect(page.locator('text=$93,096').first()).toBeVisible();
-  await page.click('button:has-text("Securities")');
+  await page.click('nav button:has-text("Accounts")');
   await expect(page.locator(TICKER(2))).toHaveValue('13063DGB8');
   await expect(page.locator(QTY(2))).toHaveValue(/^500(\.00)?$/);
   await expect(page.locator(TICKER(3))).toHaveValue('$$$$');
@@ -28,13 +28,13 @@ test('a file that does not tie out is stopped for review', async ({ page }) => {
   await expect(page.locator('text=/VTI came in at \\$30,000/')).toBeVisible();
   await expect(page.locator('button:has-text("Replace all accounts")')).toHaveCount(0);
   await page.click('button:has-text("Import anyway")');
-  await page.click('button:has-text("Securities")');
+  await page.click('nav button:has-text("Accounts")');
   await expect(page.locator(TICKER(1))).toHaveValue('VTI');
 });
 
 test('replacing with a fresh export keeps a corrected style', async ({ page }) => {
   await boot(page);
-  await page.click('button:has-text("Securities")');
+  await page.click('nav button:has-text("Accounts")');
   await enterTicker(page, TICKER(1), 'VTI');
   await page.selectOption(STYLE(1), 'Real Estate');
   await dropFiles(page, [file(SAC)]);
@@ -49,7 +49,7 @@ test('an unknown ticker in the file is looked up', async ({ page }) => {
     json: { ZZZZQ: { name: 'Looked Up Fund', style: 'Real Estate', price: 12, confidence: 'high' } },
   }));
   await dropFiles(page, [file('Symbol/CUSIP,Quantity,Price\nZZZZQ,10,12')]);
-  await page.click('button:has-text("Securities")');
+  await page.click('nav button:has-text("Accounts")');
   await expect(page.locator(STYLE(1))).toHaveValue('Real Estate');
   await expect(page.locator(NAME(1))).toHaveValue('Looked Up Fund');
   await expect(page.locator(PRICE(1))).toHaveValue(/^12/);
@@ -60,7 +60,7 @@ test('the Trades tab lists proposed changes and downloads them', async ({ page }
   await dropFiles(page, [file(SAC)]);
   await page.click('button:has-text("Trades")');
   await expect(page.locator('text=No trades proposed yet')).toBeVisible();
-  await page.click('button:has-text("Securities")');
+  await page.click('nav button:has-text("Accounts")');
   await setNum(page, 'table tbody tr:nth-child(1) td:nth-child(10) input', -15000);
   await page.click('button:has-text("Trades")');
   const row = page.locator('table tbody tr').first();

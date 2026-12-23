@@ -46,3 +46,11 @@ describe('names on import', () => {
     expect(classifyImported({ ticker: 'ZQXY', securityName: 'Zebra Fund Inc', style: '' }, known).securityName).toBe('Zebra Fund Inc');
   });
 });
+
+describe('Schwab money funds', () => {
+  it('drop the fund family from the front of the name', () => {
+    expect(properName('The Charles Schwab Family of Funds - Schwab Municipal Money Fund', 'SWTXX')).toBe('Schwab Municipal Money Fund');
+    expect(properName('THE CHARLES SCHWAB FAMILY OF FUNDS - SCHWAB MUNICIPAL MONEY FUND', 'SWTXX')).toBe('Schwab Municipal Money Fund');
+    expect(properName('Charles Schwab Corp', 'SCHW')).toBe('Charles Schwab Corp');
+  });
+});

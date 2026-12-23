@@ -188,7 +188,7 @@ export function AppProvider({ children }) {
     const dbEntry = TICKER_DB[t];
     if (dbEntry) return { source: 'db', ...dbEntry };
 
-    if (resolved) return { source: 'resolved', ...resolved };
+    if (resolved) return { source: 'resolved', ...resolved, name: properName(resolved.name, t) };
 
     try {
       const resp = await fetch(`/api/lookup?symbols=${encodeURIComponent(t)}`);
@@ -218,7 +218,7 @@ export function AppProvider({ children }) {
       }
 
       const entry = {
-        name: result.name,
+        name: properName(result.name, t),
         style: result.style,
         price: result.price,
         category: result.category || null,
@@ -507,7 +507,7 @@ export function AppProvider({ children }) {
   }, []);
 
   // Insert imported accounts (from Excel/CSV). mode 'replace' clears the
-  // Securities tab first; mode 'add' appends, silently dropping untouched
+  // Accounts tab first; mode 'add' appends, silently dropping untouched
   // empty placeholder accounts ("Account N" with no tickers) so a fresh
   // session doesn't keep an empty shell next to real imports.
   // Both modes keep the advisor's name/style corrections from the session.
@@ -699,7 +699,7 @@ export function AppProvider({ children }) {
   }, [applyPriceMap]);
 
   // Fetch a live quote for a single ticker — called whenever a ticker is
-  // entered on the Securities tab, so newly added rows never sit on the
+  // entered on the Accounts tab, so newly added rows never sit on the
   // static DB snapshot price. Fire-and-forget; failures mark the row.
   const fetchLiveQuote = useCallback(async (ticker) => {
     const t = ticker?.toUpperCase().trim();

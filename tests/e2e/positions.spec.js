@@ -211,7 +211,7 @@ test.describe('Household Positions tab', () => {
     await goPositions(page);
 
     // The new tab sits between Securities and Summary; both still resolve
-    await page.click('nav button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await expect(page.locator('button:has-text("Jay - Taxable Brokerage")')).toHaveCount(1);
     await page.click('nav button:has-text("Summary")');
     await expect(page.locator('h2')).toBeVisible();

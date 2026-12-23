@@ -40,7 +40,7 @@ test.describe('PDF report options persist', () => {
     expect(after[1]).toBe(before[0]);
 
     // The panel unmounts on every tab change
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await goPdf();
     await expect(sectionCb(2)).not.toBeChecked();
     await expect(sectionCb(4)).toBeChecked();
@@ -60,7 +60,7 @@ test.describe('PDF report options persist', () => {
     await expect(cb('Cost Basis')).not.toBeChecked();
     expect(await sumLabels()).toEqual(before);
 
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await goPdf();
     await expect(cb('Cost Basis')).not.toBeChecked();
     expect(await sumLabels()).toEqual(before);

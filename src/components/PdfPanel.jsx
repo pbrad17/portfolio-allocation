@@ -11,7 +11,9 @@ import {
   getAccountTotal, getMarketValue, getPostValue,
   hasKnownBasis, getUnrealizedGain, getRealizedGain, getGainSummary,
 } from '../utils/calculations';
-import { getHouseholdPositions } from '../utils/householdPositions';
+import { getHouseholdPositions, sortPositions } from '../utils/householdPositions';
+import { readPositionsView } from '../utils/positionsView';
+import { contentBounds, fitChart } from '../utils/pdfChart';
 import { formatCurrency, formatPercent, formatPrice, formatQuantity, formatDate, formatDateFile } from '../utils/formatting';
 import { computeExpenseData, readExpenseCache } from '../utils/expenses';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
@@ -47,7 +49,7 @@ function makeStyles(c) {
     totalRow: { flexDirection: 'row', paddingVertical: 4, paddingHorizontal: 4, borderTopWidth: 1.5, borderTopColor: c.accent, backgroundColor: c.darkBg },
     cell: { fontSize: 7, color: c.text },
     cellAccent: { fontSize: 7, color: c.accent, fontWeight: 'bold' },
-    chartImg: { width: 352, height: 300, alignSelf: 'center', marginVertical: 10 },
+    chartImg: { alignSelf: 'center', marginVertical: 10 },
   });
 }
 
@@ -378,9 +380,6 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     const GAP_NOTES_H = classificationGaps.length * 22; // room for two lines each
     const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRows.length * ROW_H + WRAPPED_H + GRAND_TOTAL_H + ROLLUP_NOTE_H + GAP_NOTES_H;
     const available = PAGE_USABLE - estUsed - 24; // chart margins + safety
-    const FULL_W = 352, FULL_H = 300, MIN_H = 160;
-    const chartH = Math.round(Math.max(MIN_H, Math.min(FULL_H, available)));
-    const chartW = Math.round(FULL_W * (chartH / FULL_H));
 
     return (
       <Page size="LETTER" style={s.page} key="summary">
@@ -418,7 +417,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
           <Text key={gap} style={{ fontSize: 6.5, color: c.steelBlue, marginTop: 4, paddingHorizontal: 4 }}>{gap}</Text>
         ))}
 
-        {chartImage && <Image src={chartImage} style={[s.chartImg, { width: chartW, height: chartH }]} />}
+        {chartImage && <Image src={chartImage.src} style={[s.chartImg, fitChart(chartImage.width, chartImage.height, available)]} />}
       </Page>
     );
   }
@@ -582,7 +581,16 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     });
   }
 
+  const statLine = (label, value) => (
+    <View key={label} style={{ flexDirection: 'row', marginBottom: 3 }}>
+      <Text style={{ fontSize: 9, color: c.steelBlue, width: 170 }}>{label}</Text>
+      <Text style={{ fontSize: 9, color: c.text, fontWeight: 'bold' }}>{value}</Text>
+    </View>
+  );
+
   function renderPositionsPages() {
+    const { largest } = positions;
+    const lotCount = positions.positions.reduce((n, p) => n + p.lotCount, 0);
     const cols = getVisibleCols(includeColumns, ALL_POS_COLS);
     const fs = holdingsFontSize(cols.length);
     const taxColors = { taxable: c.steelBlue, deferred: c.accent, free: c.positive };
@@ -640,8 +648,23 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
         <View style={s.header}>
           <Text style={s.title}>Household Positions</Text>
           <Text style={s.subtitle}>
-            {assumptions.clientName} | As of {formatDate(assumptions.asOfDate)} | Each security once, summed across all accounts
+            {assumptions.clientName} | As of {formatDate(assumptions.asOfDate)}
           </Text>
+        </View>
+        <View style={{ marginBottom: 12 }}>
+          {statLine('Securities held', `${positions.securityCount} (${lotCount} positions across accounts)`)}
+          {statLine('Held in more than one account', positions.multiAccountCount)}
+          {largest && statLine('Largest holding', `${largest.ticker || largest.name} ${formatPercent(largest.pct)} (${formatCurrency(largest.postValue)})`)}
+          {statLine('Cash across accounts', `${formatCurrency(positions.cashValue)}${positions.total > 0 ? ` (${formatPercent(positions.cashValue / positions.total)} of household)` : ''}`)}
+          {statLine('Household value', formatCurrency(positions.total))}
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 3 }}>
+          {[['taxable', 'Taxable'], ['deferred', 'Tax-deferred'], ['free', 'Tax-free']].map(([k, label]) => (
+            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 12 }}>
+              <View style={{ width: 10, height: 5, backgroundColor: taxColors[k], marginRight: 4 }} />
+              <Text style={{ fontSize: 7, color: c.steelBlue }}>{label}</Text>
+            </View>
+          ))}
         </View>
         <View style={s.tableHeader} fixed>
           {cols.map(col => (
@@ -658,19 +681,11 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
             <Text key={col.key} style={[s.cellAccent, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align)]}>{totals[col.key] || ''}</Text>
           ))}
         </View>
-        <View style={{ marginTop: 8 }} wrap={false}>
-          <View style={{ flexDirection: 'row', marginBottom: 3 }}>
-            {[['taxable', 'Taxable'], ['deferred', 'Tax-deferred'], ['free', 'Tax-free']].map(([k, label]) => (
-              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
-                <View style={{ width: 10, height: 5, backgroundColor: taxColors[k], marginRight: 4 }} />
-                <Text style={{ fontSize: 7, color: c.steelBlue }}>{label}</Text>
-              </View>
-            ))}
-          </View>
+        {footNotes.length > 0 && <View style={{ marginTop: 8 }} wrap={false}>
           {footNotes.map(note => (
             <Text key={note} style={{ fontSize: 7, color: c.steelBlue, marginBottom: 2 }}>{note}</Text>
           ))}
-        </View>
+        </View>}
       </Page>
     );
   }
@@ -704,13 +719,6 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
       footNotes.push(`Expense data as of ${formatDate(asOf.slice(0, 10))}.`);
     }
     footNotes.push('Expense ratios: Morningstar data via Yahoo Finance (net where available).');
-
-    const statLine = (label, value) => (
-      <View key={label} style={{ flexDirection: 'row', marginBottom: 3 }}>
-        <Text style={{ fontSize: 9, color: c.steelBlue, width: 170 }}>{label}</Text>
-        <Text style={{ fontSize: 9, color: c.text, fontWeight: 'bold' }}>{value}</Text>
-      </View>
-    );
 
     return (
       <Page size="LETTER" style={s.page} key="expenses">
@@ -883,8 +891,17 @@ export default function PdfPanel() {
       let chartImage = null;
       const el = document.getElementById('summary-pie-chart');
       if (el) {
-        const canvas = await html2canvas(el, { backgroundColor: null, scale: 2 });
-        chartImage = canvas.toDataURL('image/png');
+        const canvas = await html2canvas(el, { backgroundColor: null, scale: 3 });
+        // No holdings means no chart, and a canvas with no size
+        const box = canvas.width > 0 && canvas.height > 0 && contentBounds(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+        if (box) {
+          const trimmed = document.createElement('canvas');
+          const margin = 12; // labels flush with the edge lose a sliver in print
+          trimmed.width = box.width + 2 * margin;
+          trimmed.height = box.height + 2 * margin;
+          trimmed.getContext('2d').drawImage(canvas, margin - box.x, margin - box.y);
+          chartImage = { src: trimmed.toDataURL('image/png'), width: trimmed.width, height: trimmed.height };
+        }
       }
 
       // Expense data: re-read the cache at generation time so the PDF
@@ -893,6 +910,10 @@ export default function PdfPanel() {
       const erCache = readExpenseCache();
       const expenseData = computeExpenseData(accounts, erCache);
       const expenseCacheEmpty = Object.keys(erCache).length === 0;
+
+      // Every position, in the order the Positions tab shows them
+      const household = getHouseholdPositions(accounts, { asOf: assumptions.asOfDate, view: summaryView });
+      const { sortKey, sortDir } = readPositionsView();
 
       // Generate PDF blob
       const blob = await pdf(
@@ -917,7 +938,7 @@ export default function PdfPanel() {
           summaryColOrder={summaryColOrder}
           expenseData={expenseData}
           expenseCacheEmpty={expenseCacheEmpty}
-          positions={getHouseholdPositions(accounts, { asOf: assumptions.asOfDate, view: summaryView })}
+          positions={{ ...household, positions: sortPositions(household.positions, sortKey, sortDir) }}
         />
       ).toBlob();
 
@@ -955,7 +976,7 @@ export default function PdfPanel() {
           <div className="space-y-2">
             {[
               { key: 'summary', label: 'Summary', desc: `Household rollup table + pie chart (${summaryView === 'model' ? 'Model' : 'Condensed'} view, set on the Summary tab)` },
-              { key: 'positions', label: 'Positions', desc: 'Each security once, summed across all accounts' },
+              { key: 'positions', label: 'Positions', desc: 'Each security once, in the order sorted on the Positions tab' },
               { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (Domestic / International / Combined) — managed accounts' },
               { key: 'securities', label: 'Securities', desc: 'Per-account holdings detail' },
               { key: 'expenses', label: 'Expenses', desc: 'Fund expense ratios and estimated annual costs', hint: expenseCacheEmptyUi ? '(fetch expense ratios on the Expenses tab first)' : null },

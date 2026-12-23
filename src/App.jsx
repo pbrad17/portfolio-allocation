@@ -18,7 +18,7 @@ import PieChartWidget from './components/PieChartWidget';
 const TAB_GROUPS = [
   { name: 'Inputs', tabs: [
     { id: 'assumptions', label: 'Assumptions' },
-    { id: 'securities', label: 'Securities' },
+    { id: 'securities', label: 'Accounts' },
     { id: 'database', label: 'Database' },
   ] },
   { name: 'Review', tabs: [

@@ -99,7 +99,7 @@ export default function TradesPanel() {
       <div className="max-w-3xl">
         <h2 className="text-xl font-bold text-accent">Trades</h2>
         <p className="text-sm text-text-primary/60 mt-3">
-          No trades proposed yet. Enter amounts in the Proposed Change column on the Securities tab and
+          No trades proposed yet. Enter amounts in the Proposed Change column on the Accounts tab and
           they will be listed here as orders, account by account.
         </p>
       </div>

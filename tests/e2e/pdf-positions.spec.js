@@ -13,7 +13,7 @@ test('a saved REIT loads as Real Estate, and Positions prints in the PDF', async
     { id: 1, name: 'Joint', managed: true, holdings: [h('VICI', 'VICI PPTYS INC REIT', 'Domestic Large Value'), h('VTI', 'Total Stock', 'Domestic Large Blend', { costBasis: 500 })] },
     { id: 2, name: 'Roth IRA', managed: false, holdings: [h('VTI', 'Total Stock', 'Domestic Large Blend')] },
   ] }) }]);
-  await page.click('nav button:has-text("Securities")');
+  await page.click('nav button:has-text("Accounts")');
   await expect(page.locator(STYLE(1))).toHaveValue('Real Estate');
 
   await page.click('nav button:has-text("PDF Report")');
@@ -26,4 +26,13 @@ test('a saved REIT loads as Real Estate, and Positions prints in the PDF', async
   expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
   expect(dialogs.join()).not.toContain('PDF report failed');
   expect(errors).toEqual([]);
+});
+
+test('the report still downloads with nothing entered, when there is no chart', async ({ page }) => {
+  const { dialogs } = await boot(page);
+  await page.click('nav button:has-text("PDF Report")');
+  const download = page.waitForEvent('download', { timeout: 10000 });
+  await page.getByRole('button', { name: /^Download/ }).click();
+  await download.catch(() => {});
+  expect(dialogs).toEqual([]);
 });

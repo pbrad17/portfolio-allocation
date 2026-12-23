@@ -12,12 +12,11 @@ export function formatPercent(value) {
 
 export function formatQuantity(value) {
   if (value == null || isNaN(value)) return '0.00';
-  return Number(value).toFixed(2);
+  return Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export function formatPrice(value) {
-  if (value == null || isNaN(value)) return '0.00';
-  return Number(value).toFixed(2);
+  return formatQuantity(value);
 }
 
 export function formatDate(isoDate) {

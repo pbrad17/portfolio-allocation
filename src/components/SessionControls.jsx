@@ -433,7 +433,7 @@ export default function SessionControls() {
               </div>
             )}
             {pendingImport.hasRealAccounts && <p className="text-xs text-text-primary/50 mb-4">
-              Add keeps the accounts already on the Securities tab (typical when importing one custodian file at a time).
+              Add keeps the accounts already on the Accounts tab (typical when importing one custodian file at a time).
               Replace clears them first. Assumptions and custom securities are kept either way; live prices refresh after import.
             </p>}
             <div className="flex gap-2 justify-end">

@@ -18,7 +18,7 @@ test.describe('summary pie chart', () => {
   // wrap-around branch produced nothing and the pie looked flat.
   test('a single 100% slice still renders its 3D wall', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await addHolding(page, 1, 'VTI', 1000);
 
     await page.click('button:has-text("Summary")');
@@ -29,7 +29,7 @@ test.describe('summary pie chart', () => {
 
   test('renders one top face per category and walls only for the front rim', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await addHolding(page, 1, 'VTI', 1000);    // Domestic
     await addHolding(page, 2, 'VXUS', 1000);   // Foreign
     await addHolding(page, 3, 'VTEB', 1000);   // Municipal Bonds
@@ -47,7 +47,7 @@ test.describe('summary pie chart', () => {
 
   test('no path contains a NaN coordinate', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await addHolding(page, 1, 'VTI', 1000);
     await addHolding(page, 2, 'BND', 1);   // a very thin slice
 
@@ -61,7 +61,7 @@ test.describe('summary pie chart', () => {
 
   test('visual check', async ({ page }, testInfo) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await addHolding(page, 1, 'VTI', 1200);
     await addHolding(page, 2, 'VXUS', 800);
     await addHolding(page, 3, 'VWO', 400);

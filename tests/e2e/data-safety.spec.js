@@ -14,7 +14,7 @@ const bar = page => page.locator('[data-testid="price-status"]');
 
 test('pasted dollar amounts are read, and nonsense leaves the old value', async ({ page }) => {
   await boot(page);
-  await tab(page, 'Securities');
+  await tab(page, 'Accounts');
   await setNum(page, CHANGE(1), '($5,000)');
   await expect(page.locator(CHANGE(1))).toHaveValue('-5,000.00');
   await setNum(page, CHANGE(1), 'five');
@@ -47,7 +47,7 @@ test('loading a session carries nothing over from the last client', async ({ pag
   await expect(page.locator('p', { hasText: 'Dropped Session Client' })).toBeVisible();
   await load(page, sessionJson({ assumptions: {}, customSecurities: undefined }));
   await expect(page.locator('input[placeholder="Enter client name..."]')).toHaveValue('');
-  await tab(page, 'Securities');
+  await tab(page, 'Accounts');
   await expect(page.locator('option', { hasText: 'First client fund' })).toHaveCount(0);
 });
 
@@ -70,7 +70,7 @@ test('the price bar only claims a date once held prices are live', async ({ page
 test('a price in another currency is never used as dollars', async ({ page }) => {
   await boot(page, { quotes: { 'SHOP.TO': { price: 249.51, name: 'SHOPIFY INC', date: '2026-12-21', currency: 'CAD' } } });
   await load(page, sessionJson({ accounts: [{ id: 1, name: 'Joint', holdings: [holding({ ticker: 'SHOP.TO', securityName: 'Shopify', price: 180 })] }] }));
-  await tab(page, 'Securities');
+  await tab(page, 'Accounts');
   await page.click('button:has-text("Refresh Prices")');
   await expect(page.locator('[title*="CAD"]')).toBeVisible();
   await expect(page.locator(PRICE(1))).toHaveValue('180.00');
@@ -82,7 +82,7 @@ test('looking up a new foreign ticker does not fill in its price', async ({ page
   await page.unroute('**/api/lookup*');
   await page.route('**/api/lookup*', r => r.fulfill({ json: { 'ZZZ.TO': {
     name: 'Zed Co', price: 50, currency: 'CAD', style: 'Foreign Large Blend', confidence: 'review', instrumentType: 'EQUITY' } } }));
-  await tab(page, 'Securities');
+  await tab(page, 'Accounts');
   await enterTicker(page, TICKER(1), 'ZZZ.TO');
   await expect(page.locator('[title*="CAD"]')).toBeVisible();
   await expect(page.locator(PRICE(1))).toHaveValue('');
@@ -100,7 +100,7 @@ test('holdings without a style are called out before the report goes out', async
 test('removing an account or a filled-in row asks first', async ({ page }) => {
   await boot(page);
   await load(page, twoAccounts());
-  await tab(page, 'Securities');
+  await tab(page, 'Accounts');
   page.removeAllListeners('dialog');
   const asked = [];
   let answer = false;
@@ -129,7 +129,7 @@ test('removing an account or a filled-in row asks first', async ({ page }) => {
 test('a failed PDF says so', async ({ page }) => {
   const { dialogs } = await boot(page);
   await tab(page, 'PDF Report');
-  await page.evaluate(() => { HTMLCanvasElement.prototype.toDataURL = () => { throw new Error('forced'); }; });
+  await page.evaluate(() => { URL.createObjectURL = () => { throw new Error('forced'); }; });
   await page.click('button:has-text("Download ")');
   await expect.poll(() => dialogs.at(-1)).toContain('PDF report failed');
 });

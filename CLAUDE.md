@@ -70,7 +70,7 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   asset-location review, and projected income.
 - `src/utils/householdPositions.js` + `components/PositionsPanel.jsx` —
   Positions tab: ONE ROW PER SECURITY summed
-  across every account, which the account-organized Securities tab cannot
+  across every account, which the account-organized Accounts tab cannot
   show. Grouped by ticker, falling back to security name so a no-symbol bond
   still consolidates; a row with neither is counted in the household total and
   DISCLOSED, never dropped. Keeps cash (household cash is a headline number)
@@ -130,7 +130,10 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   the last session export/load; live-quote prices do not count. Memory only.
 - `src/components/PdfPanel.jsx` — @react-pdf/renderer. The Positions section
   (default ON) prints `getHouseholdPositions` and shares the Securities column
-  toggles, so its gain column is off by default too. Hard-won layout
+  toggles, so its gain column is off by default too. It
+  opens with the tab's headline figures and follows the tab's sort (never its
+  filters, so the total always ties out). The chart is trimmed of its empty
+  margins (`utils/pdfChart.js`) and sized to the space left on page 1. Hard-won layout
   rules: rows are `wrap={false}`; left cells get `cellGutter` padding;
   securities font auto-sizes by column count (`holdingsFontSize`); the
   summary pie is measured-and-scaled to stay on page 1; gain columns are
@@ -194,9 +197,11 @@ changes box sizes, which is what keeps the PDF out of scope.
   Morningstar calls Short-Term Bond / Short Government are Short Duration Bonds.
 - `src/utils/properName.js` — all-caps custodian names get normal capitalization
   on import and session load; each word is spelled as in TICKER_DB. A name with
-  any small letter is left alone.
+  any small letter is left alone, except that Yahoo's "The Charles Schwab Family
+  of Funds - " is always dropped from the front of a Schwab money fund.
 - Tabs are grouped Inputs / Review / Output (`TAB_GROUPS` in `App.jsx`); a new tab
-  goes in one of those groups.
+  goes in one of those groups. The per-account tab is labelled **Accounts** (its id and
+  component are still `securities`); the PDF section is still "Securities".
 - `src/utils/ticker.js` — share classes: Schwab `BRK/B`, Yahoo `BRK-B`, stored
   as `BRK.B`. `NO NUMBER` is Schwab's symbol for EVERY third-party-reported
   private investment: match those by name, default Other Alternatives, no quote.

@@ -140,7 +140,7 @@ export default function ExpensesPanel() {
 
       {!hasHoldings ? (
         <p className="text-sm text-text-primary/60">
-          No holdings entered yet. Add holdings on the Securities tab, then fetch expense
+          No holdings entered yet. Add holdings on the Accounts tab, then fetch expense
           ratios here.
         </p>
       ) : (

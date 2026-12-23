@@ -16,7 +16,7 @@ async function positionWithSell(page) {
 test.describe('account tax treatment', () => {
   test('a taxable account still reports a realized gain', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await expect(taxSelect(page)).toHaveValue('taxable');
 
     await positionWithSell(page);
@@ -26,7 +26,7 @@ test.describe('account tax treatment', () => {
 
   test('a sheltered account reports no taxable gain', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
 
     await positionWithSell(page);
     await expect(page.locator('text=/Proposed sells realize/')).toBeVisible();
@@ -40,7 +40,7 @@ test.describe('account tax treatment', () => {
 
   test('tax treatment is inferred from the account name', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
 
     // Rename the account to a retirement registration
     await page.click('h3:has-text("Account 1")');
@@ -52,7 +52,7 @@ test.describe('account tax treatment', () => {
 
   test('an explicit choice survives a later rename', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
 
     await taxSelect(page).selectOption('free');
     await page.click('h3:has-text("Account 1")');
@@ -66,14 +66,14 @@ test.describe('account tax treatment', () => {
   test('an imported IRA is classified on arrival', async ({ page }) => {
     await boot(page, { quotes: {} });
     await dropFiles(page, [{ name: 'ira.csv', content: CSV_IRA, mime: 'text/csv' }]);
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await expect(page.locator('button:has-text("Angela - Rollover IRA")')).toHaveCount(1);
     await expect(taxSelect(page)).toHaveValue('deferred');
   });
 
   test('the household summary excludes sheltered sells from the tax figure', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await positionWithSell(page);
     await taxSelect(page).selectOption('deferred');
 

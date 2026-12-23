@@ -5,7 +5,7 @@ test.describe('cross-account autofill', () => {
   test('an edited session row outranks the static database', async ({ page }) => {
     // Empty quote map so the autofilled price survives and stays observable
     const { apiCalls } = await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
 
     await enterTicker(page, TICKER(1), 'VTI');
     const dbName = await page.inputValue(NAME(1));
@@ -41,7 +41,7 @@ test.describe('cross-account autofill', () => {
     await boot(page, {
       quotes: { VTI: { price: 321.45, name: 'Vanguard Total Stock Market ETF', date: '2026-07-30' } },
     });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await enterTicker(page, TICKER(1), 'VTI');
     await page.fill(NAME(1), 'Advisor Renamed VTI');
     await page.click('button:has-text("+ Add Account")');
@@ -55,7 +55,7 @@ test.describe('cross-account autofill', () => {
 
   test('custom securities still outrank a session row', async ({ page }) => {
     await boot(page, { quotes: {} });
-    await page.click('button:has-text("Securities")');
+    await page.click('nav button:has-text("Accounts")');
     await enterTicker(page, TICKER(1), 'VTI');
     await page.fill(NAME(1), 'VTI As Custom');
     await page.click(`${ROW(1)} td:last-child button`); // sparkle -> save to custom
