@@ -182,6 +182,11 @@ changes box sizes, which is what keeps the PDF out of scope.
 - REITs (Yahoo industry starting "REIT") are **Real Estate**, never a style box;
   real estate SERVICES companies (CBRE, CSGP) stay in their style box. Funds
   Morningstar calls Short-Term Bond / Short Government are Short Duration Bonds.
+- `src/utils/properName.js` — all-caps custodian names get normal capitalization
+  on import and session load; each word is spelled as in TICKER_DB. A name with
+  any small letter is left alone.
+- Tabs are grouped Inputs / Review / Output (`TAB_GROUPS` in `App.jsx`); a new tab
+  goes in one of those groups.
 - `src/utils/ticker.js` — share classes: Schwab `BRK/B`, Yahoo `BRK-B`, stored
   as `BRK.B`. `NO NUMBER` is Schwab's symbol for EVERY third-party-reported
   private investment: match those by name, default Other Alternatives, no quote.

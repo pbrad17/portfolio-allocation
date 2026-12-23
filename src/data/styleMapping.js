@@ -71,7 +71,7 @@ export const VALUE_SLEEVES = { 'Domestic Value': 'Domestic', 'Foreign Value': 'F
 
 const MODEL_SECTIONS = {
   Equities: ["Domestic", "Domestic Value", "Real Estate", "Foreign", "Foreign Value", "Emerging Markets", "Other Equity"],
-  "Fixed Income": ["Investment Grade", "Municipal Bonds", "TIPS", "Foreign Bonds", "Short Duration Bonds", "Cash", "High Yield", "Multisector Bonds", "Other Fixed Income"],
+  "Fixed Income": ["Cash", "Investment Grade", "Municipal Bonds", "TIPS", "Foreign Bonds", "Short Duration Bonds", "High Yield", "Multisector Bonds", "Other Fixed Income"],
   Alternatives: SUMMARY_SECTIONS.Alternatives,
 };
 

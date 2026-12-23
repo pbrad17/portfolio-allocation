@@ -115,3 +115,9 @@ describe('names', () => {
     expect(sleeveOf('')).toBeUndefined();
   });
 });
+
+it('lists Cash first in Fixed Income in both views', () => {
+  for (const view of ['standard', 'model']) {
+    expect(summarySections(view).find(s => s.name === 'Fixed Income').categories[0]).toBe('Cash');
+  }
+});

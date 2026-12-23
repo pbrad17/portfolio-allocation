@@ -12,6 +12,7 @@
 // must never be copied from another lot.
 
 import { TICKER_DB } from '../data/tickerDb';
+import { properName } from './properName';
 import { NO_SYMBOL } from './ticker';
 
 /**
@@ -74,7 +75,7 @@ export function classifyImported(holding, { accounts, customSecurities, resolved
   if (!match) return t === NO_SYMBOL ? { ...holding, style: 'Other Alternatives' } : holding;
   return {
     ...holding,
-    securityName: match.securityName || holding.securityName,
+    securityName: properName(match.securityName, t) || holding.securityName,
     style: match.style || holding.style,
   };
 }

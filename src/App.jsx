@@ -15,17 +15,23 @@ import ExpensesPanel from './components/ExpensesPanel';
 import SessionControls from './components/SessionControls';
 import PieChartWidget from './components/PieChartWidget';
 
-const TABS = [
-  { id: 'assumptions', label: 'Assumptions' },
-  { id: 'securities', label: 'Securities' },
-  { id: 'positions', label: 'Positions' },
-  { id: 'summary', label: 'Summary' },
-  { id: 'capitalization', label: 'Capitalization' },
-  { id: 'analysis', label: 'Analysis' },
-  { id: 'trades', label: 'Trades' },
-  { id: 'expenses', label: 'Expenses' },
-  { id: 'pdf', label: 'PDF Report' },
-  { id: 'database', label: 'Database' },
+const TAB_GROUPS = [
+  { name: 'Inputs', tabs: [
+    { id: 'assumptions', label: 'Assumptions' },
+    { id: 'securities', label: 'Securities' },
+    { id: 'database', label: 'Database' },
+  ] },
+  { name: 'Review', tabs: [
+    { id: 'positions', label: 'Positions' },
+    { id: 'summary', label: 'Summary' },
+    { id: 'capitalization', label: 'Capitalization' },
+    { id: 'analysis', label: 'Analysis' },
+    { id: 'expenses', label: 'Expenses' },
+  ] },
+  { name: 'Output', tabs: [
+    { id: 'trades', label: 'Trades' },
+    { id: 'pdf', label: 'PDF Report' },
+  ] },
 ];
 
 function ThemeToggle() {
@@ -103,26 +109,33 @@ function AppContent() {
 
       {/* Navigation */}
       <nav className="bg-dark-bg border-b border-border flex overflow-x-auto">
-        {TABS.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            aria-current={activeTab === tab.id ? 'page' : undefined}
-            className={`relative px-6 py-3 text-sm font-medium whitespace-nowrap transition-colors ${
-              activeTab === tab.id
-                ? 'bg-header-bg text-accent'
-                : 'text-text-primary/70 hover:text-text-primary hover:bg-alt-bg'
-            }`}
-          >
-            {tab.label}
-            {/* Underline as an absolute element so switching tabs doesn't
-                shift the label by the 2px border it used to add */}
-            <span
-              className={`absolute left-0 right-0 bottom-0 h-0.5 bg-accent transition-opacity ${
-                activeTab === tab.id ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-          </button>
+        {TAB_GROUPS.map(group => (
+          <div key={group.name} role="group" aria-label={group.name} className="shrink-0 border-r border-border last:border-r-0">
+            <div aria-hidden="true" className="px-4 pt-2 text-[10px] font-semibold uppercase tracking-wider text-steel-blue">{group.name}</div>
+            <div className="flex">
+              {group.tabs.map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  aria-current={activeTab === tab.id ? 'page' : undefined}
+                  className={`relative px-4 pt-1.5 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
+                    activeTab === tab.id
+                      ? 'bg-header-bg text-accent'
+                      : 'text-text-primary/70 hover:text-text-primary hover:bg-alt-bg'
+                  }`}
+                >
+                  {tab.label}
+                  {/* Underline as an absolute element so switching tabs doesn't
+                      shift the label by the 2px border it used to add */}
+                  <span
+                    className={`absolute left-0 right-0 bottom-0 h-0.5 bg-accent transition-opacity ${
+                      activeTab === tab.id ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
 

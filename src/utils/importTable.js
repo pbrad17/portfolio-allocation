@@ -14,6 +14,7 @@
 
 import { TICKER_DB } from '../data/tickerDb';
 import { formatCurrency } from './formatting';
+import { properName } from './properName';
 import { canonicalTicker } from './ticker';
 import { canonicalStyle } from '../data/styleMapping';
 
@@ -213,7 +214,7 @@ export function tableToAccounts(rows, defaultAccountName) {
     }
 
     let style = canonicalStyle(cellToText(get('style')).trim());
-    let securityName = name;
+    let securityName = properName(name, rawTicker);
     const dbEntry = TICKER_DB[rawTicker];
     if (dbEntry) {
       if (!securityName) securityName = dbEntry.name;

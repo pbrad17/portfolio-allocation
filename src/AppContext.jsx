@@ -6,6 +6,7 @@ import { todayIso } from './utils/formatting';
 import { isUsdQuote } from './utils/priceStatus';
 import { isFetchableTicker } from './utils/expenses';
 import { canonicalTicker } from './utils/ticker';
+import { properName } from './utils/properName';
 import { inferTaxStatus, getTaxStatus, withInferredTaxStatus, TAX_STATUSES } from './data/accountTax';
 
 const AppContext = createContext();
@@ -574,6 +575,7 @@ export function AppProvider({ children }) {
         ...createEmptyHolding(),
         ...h,
         ticker: canonicalTicker(h.ticker || ''),
+        securityName: properName(h.securityName || '', h.ticker),
         id: holdingIdCounter++,
       })),
     })));
