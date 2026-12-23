@@ -322,7 +322,7 @@ export default function AnalysisPanel() {
             </thead>
             <tbody>
               {(concentration.flagged.length > 0 ? concentration.flagged : concentration.positions.slice(0, 8)).map(p => (
-                <tr key={p.ticker} className="border-b border-border-light">
+                <tr key={p.key} className="border-b border-border-light">
                   <td className="px-2 py-1.5 font-semibold">{p.ticker}</td>
                   <td className="px-2 py-1.5 text-text-primary/70 truncate max-w-[280px]">{p.name}</td>
                   <td className="px-2 py-1.5 text-text-primary/50 text-xs">

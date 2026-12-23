@@ -4,6 +4,8 @@ import { nameSimilarity, SIMILARITY_THRESHOLD } from './utils/nameSimilarity';
 import { findSessionHolding, classifyImported } from './utils/sessionLookup';
 import { todayIso } from './utils/formatting';
 import { isUsdQuote } from './utils/priceStatus';
+import { isFetchableTicker } from './utils/expenses';
+import { canonicalTicker } from './utils/ticker';
 import { inferTaxStatus, getTaxStatus, withInferredTaxStatus, TAX_STATUSES } from './data/accountTax';
 
 const AppContext = createContext();
@@ -37,12 +39,6 @@ function createEmptyHolding() {
     costBasis: 0,
     acquiredDate: '',
   };
-}
-
-// Symbols we never send to Yahoo: cash placeholders ($$$$) and CUSIP-like
-// 9-char alphanumeric identifiers containing digits.
-function isFetchableSymbol(s) {
-  return !/^\$+$/.test(s) && !(/^[A-Z0-9]{9}$/.test(s) && /\d/.test(s));
 }
 
 function createEmptyAccount(id, name) {
@@ -539,7 +535,7 @@ export function AppProvider({ children }) {
     // Tickers nothing here recognizes would count as Other Equity, so look
     // them up exactly as if they had been typed in.
     const unknown = new Set(imported.flatMap(a => a.holdings)
-      .filter(h => h.ticker && !h.style && isFetchableSymbol(h.ticker)).map(h => h.ticker));
+      .filter(h => h.ticker && !h.style && isFetchableTicker(h.ticker)).map(h => h.ticker));
     for (const ticker of unknown) {
       resolveTicker(ticker).then(result => {
         if (!result?.style || result.confidence === 'manual') return;
@@ -571,6 +567,7 @@ export function AppProvider({ children }) {
       holdings: acct.holdings.map(h => ({
         ...createEmptyHolding(),
         ...h,
+        ticker: canonicalTicker(h.ticker || ''),
         id: holdingIdCounter++,
       })),
     })));
@@ -664,7 +661,7 @@ export function AppProvider({ children }) {
       for (const t of Object.keys(resolvedRef.current)) {
         symbols.add(t);
       }
-      const fetchable = [...symbols].filter(isFetchableSymbol);
+      const fetchable = [...symbols].filter(isFetchableTicker);
       if (fetchable.length === 0) {
         setPriceLoading(false);
         return;
@@ -680,7 +677,7 @@ export function AppProvider({ children }) {
       for (const acct of accountsRef.current) {
         for (const h of acct.holdings) {
           const t = h.ticker?.toUpperCase().trim();
-          if (t && isFetchableSymbol(t)) inUse.add(t);
+          if (t && isFetchableTicker(t)) inUse.add(t);
         }
       }
       setQuoteStatus(prev => {
@@ -698,7 +695,7 @@ export function AppProvider({ children }) {
   // static DB snapshot price. Fire-and-forget; failures mark the row.
   const fetchLiveQuote = useCallback(async (ticker) => {
     const t = ticker?.toUpperCase().trim();
-    if (!t || !isFetchableSymbol(t)) return;
+    if (!t || !isFetchableTicker(t)) return;
     setQuoteStatus(prev => {
       // Already in flight — don't double-fetch
       if (prev[t]?.status === 'loading') return prev;

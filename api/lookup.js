@@ -1,4 +1,5 @@
 import { matchCategory, isEmergingCountry, classifyFundByName } from '../src/data/categoryMap.js';
+import { yahooSymbol } from '../src/utils/ticker.js';
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -102,6 +103,10 @@ export function classifyEquity(meta, summary) {
       country,
       confidence: 'high',
     };
+  }
+
+  if (/^REIT\b/.test(profile.industry || '')) {
+    return { style: 'Real Estate', category: profile.industry, country, confidence: 'high' };
   }
 
   // Missing country + USD trading currency → assume Domestic (review
@@ -381,7 +386,7 @@ export default async function handler(req, res) {
     const batch = tickerList.slice(i, i + BATCH_SIZE);
     const promises = batch.map(async (symbol) => {
       try {
-        results[symbol] = await lookupSymbol(symbol);
+        results[symbol] = await lookupSymbol(yahooSymbol(symbol));
       } catch {
         results[symbol] = { error: 'not_found' };
       }

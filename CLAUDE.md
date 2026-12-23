@@ -179,6 +179,12 @@ changes box sizes, which is what keeps the PDF out of scope.
   Capitalization page covers the Domestic/Foreign style box only; its
   `coverage` block names and prices the equity it excludes (Emerging Markets,
   Real Estate, Other Equity, composites) on both the tab and the PDF.
+- REITs (Yahoo industry starting "REIT") are **Real Estate**, never a style box;
+  real estate SERVICES companies (CBRE, CSGP) stay in their style box. Funds
+  Morningstar calls Short-Term Bond / Short Government are Short Duration Bonds.
+- `src/utils/ticker.js` — share classes: Schwab `BRK/B`, Yahoo `BRK-B`, stored
+  as `BRK.B`. `NO NUMBER` is Schwab's symbol for EVERY third-party-reported
+  private investment: match those by name, default Other Alternatives, no quote.
 - EM domicile: Morningstar framework + advisor override (HK/Macau = EM).
 - Session JSON is v1.5 (v1.5 added per-account taxStatus); keep `loadSession` backward-compatible.
 

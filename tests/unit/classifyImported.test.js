@@ -47,14 +47,14 @@ describe('classifyImported', () => {
 });
 
 describe('Schwab "NO NUMBER" private investments', () => {
-  const accounts = session({ ticker: 'NO NUMBER', securityName: 'FUND ONE LLC', style: 'Other Alternatives' });
+  const accounts = session({ ticker: 'NO NUMBER', securityName: 'FUND ONE LLC', style: 'Hedge Funds' });
   const imported = securityName => classifyImported(row({ ticker: 'NO NUMBER', securityName, style: '' }), ctx({ accounts }));
 
   it('never takes the name or style of a different one', () => {
-    expect(imported('FUND TWO LLC')).toMatchObject({ securityName: 'FUND TWO LLC', style: '' });
+    expect(imported('FUND TWO LLC')).toMatchObject({ securityName: 'FUND TWO LLC', style: 'Other Alternatives' });
   });
 
   it('still keeps the style given to the same one', () => {
-    expect(imported('Fund One LLC').style).toBe('Other Alternatives');
+    expect(imported('Fund One LLC').style).toBe('Hedge Funds');
   });
 });

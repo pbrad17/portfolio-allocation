@@ -24,6 +24,7 @@ import { getMarketValue, getPostValue, getUnrealizedGain, hasKnownBasis } from '
 import { getTaxStatus, taxStatusLabel, isSheltered } from '../data/accountTax';
 import { STYLE_TO_CATEGORY } from '../data/styleMapping';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './nameSimilarity';
+import { NO_SYMBOL } from './ticker';
 
 // Cash placeholders ($, $$$$) — same convention as calculations.js and
 // analytics.js.
@@ -46,7 +47,7 @@ const PRICE_TOLERANCE = 0.005;
  */
 function identify(holding) {
   const ticker = holding.ticker?.toUpperCase().trim();
-  if (ticker) return { key: ticker, ticker, groupedBy: 'ticker' };
+  if (ticker && ticker !== NO_SYMBOL) return { key: ticker, ticker, groupedBy: 'ticker' };
   const name = holding.securityName?.trim();
   if (name) return { key: `name:${name.toUpperCase()}`, ticker: '', groupedBy: 'name' };
   return null;

@@ -12,10 +12,7 @@
 // must never be copied from another lot.
 
 import { TICKER_DB } from '../data/tickerDb';
-
-// Schwab's symbol for every private investment: it identifies none of them, so
-// these match on name as well.
-const NO_SYMBOL = 'NO NUMBER';
+import { NO_SYMBOL } from './ticker';
 
 /**
  * Find the holding to autofill from.
@@ -74,7 +71,7 @@ export function classifyImported(holding, { accounts, customSecurities, resolved
   const match = findSessionHolding(accounts, t, null, holding.securityName)
     || (resolved && (resolved.override || !TICKER_DB[t])
       ? { securityName: resolved.name, style: resolved.style } : null);
-  if (!match) return holding;
+  if (!match) return t === NO_SYMBOL ? { ...holding, style: 'Other Alternatives' } : holding;
   return {
     ...holding,
     securityName: match.securityName || holding.securityName,

@@ -53,12 +53,16 @@ export const CATEGORY_TO_STYLE = {
   'World Large-Stock Blend':  { style: 'Foreign Large Blend',  confidence: 'review' },
   'World Large-Stock Growth': { style: 'Foreign Large Growth', confidence: 'review' },
   'World Large-Stock Value':  { style: 'Foreign Large Value',  confidence: 'review' },
+  'Global Large-Stock Blend':  { style: 'Foreign Large Blend',  confidence: 'review' },
+  'Global Large-Stock Growth': { style: 'Foreign Large Growth', confidence: 'review' },
+  'Global Large-Stock Value':  { style: 'Foreign Large Value',  confidence: 'review' },
   'Japan Stock':              { style: 'Foreign Large Blend',  confidence: 'review' },
   'Europe Stock':             { style: 'Foreign Large Blend',  confidence: 'review' },
 
   // --- Emerging markets ----------------------------------------------------
   'Diversified Emerging Mkts': { style: 'Emerging Markets', confidence: 'high' },
   'China Region':              { style: 'Emerging Markets', confidence: 'review' },
+  'Greater China Region':      { style: 'Emerging Markets', confidence: 'review' },
   'India Equity':              { style: 'Emerging Markets', confidence: 'review' },
   'Latin America Stock':       { style: 'Emerging Markets', confidence: 'review' },
   'Pacific/Asia ex-Japan Stk': { style: 'Emerging Markets', confidence: 'review' },
@@ -69,6 +73,7 @@ export const CATEGORY_TO_STYLE = {
   'Commodities Broad Basket':   { style: 'Commodities',      confidence: 'high' },
   'Commodities Focused':        { style: 'Commodities',      confidence: 'high' },
   'Equity Precious Metals':     { style: 'Commodities',      confidence: 'review' },
+  'Digital Assets':             { style: 'Other Alternatives', confidence: 'review' },
   'Energy Limited Partnership': { style: 'Midstream Energy', confidence: 'high' },
   'Equity Energy':              { style: 'Midstream Energy', confidence: 'review' },
 
@@ -118,6 +123,7 @@ export const CATEGORY_TO_STYLE = {
 
   // --- Other fixed income -----------------------------------------------------
   'Inflation-Protected Bond':              { style: 'TIPS',              confidence: 'high' },
+  'Short-Term Inflation-Protected Bond':   { style: 'TIPS',              confidence: 'high' },
   'Multisector Bond':                      { style: 'Multisector Bonds', confidence: 'high' },
   'Nontraditional Bond':                   { style: 'Multisector Bonds', confidence: 'review' },
   'World Bond':                            { style: 'Foreign Bonds',     confidence: 'high' },
@@ -183,8 +189,10 @@ const NAME_RULES = [
   { re: /(intermediate|long)[ -]?(term|duration)?[ -]?(bond|fixed income|treasury|government|corporate)|(core|total|aggregate|corporate|government|investment[ -]?grade|securitized) (bond|fixed income)|bond (fund|etf|index|market)/i, style: 'Investment Grade' },
   { re: /real estate|\breit\b/i,                                    style: 'Real Estate' },
   { re: /commodit|\bgold\b|\bsilver\b|precious metals/i,            style: 'Commodities' },
-  { re: /covered call|buffer|hedged equity|managed futures|market neutral|long[ -\/]?short|merger|arbitrage|defined outcome/i, style: 'Hedge Funds' },
+  { re: /covered call|buffer|hedged equity|managed futures|market neutral|mkt netrl|long[ -\/]?short|merger|arbitrage|defined outcome/i, style: 'Hedge Funds' },
   { re: /\bmlp\b|midstream|energy infrastructure/i,                 style: 'Midstream Energy' },
+  // Single-country funds; Georgia is left out because it is also a US state
+  { re: new RegExp(`\\b(${[...EM_COUNTRIES].filter(c => c !== 'Georgia').join('|')})\\b`, 'i'), style: 'Emerging Markets' },
 ];
 
 const EQUITY_SIGNAL = /stock|equity|shares|\b500\b|1000|2000|3000|total market|index|dividend|value|growth|small|mid|large|cap|market|momentum|quality|min(imum)? vol|msci|eafe|acwi|russell|ftse/i;

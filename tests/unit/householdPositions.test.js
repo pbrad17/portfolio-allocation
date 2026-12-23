@@ -460,3 +460,13 @@ describe('sortPositions', () => {
     expect(sortPositions(positions, 'nonsense').map(p => p.ticker)).toEqual(['AAA', 'MMM', 'ZZZ']);
   });
 });
+
+describe('private investments that share the symbol "NO NUMBER"', () => {
+  it('consolidate by name, not by symbol', () => {
+    const none = securityName => h({ ticker: 'NO NUMBER', securityName });
+    const { positions } = getHouseholdPositions([
+      acct('A', [none('FUND ONE'), none('FUND TWO')]), acct('B', [none('Fund One')], { id: 2 }),
+    ]);
+    expect(positions.map(p => p.quantity).sort()).toEqual([100, 200]);
+  });
+});

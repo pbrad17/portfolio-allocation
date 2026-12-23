@@ -2,6 +2,7 @@
 // Both surfaces derive their numbers from computeExpenseData so they can
 // never disagree — single source of truth.
 import { getPostValue } from './calculations';
+import { NO_SYMBOL } from './ticker';
 
 export const EXPENSE_CACHE_KEY = 'bp-expense-ratios';
 
@@ -10,10 +11,11 @@ export const EXPENSE_CACHE_KEY = 'bp-expense-ratios';
 // "excluded" (never silently averaged in as zero).
 export const FUND_TYPES = new Set(['MUTUALFUND', 'ETF', 'MONEYMARKET']);
 
-// Skip cash placeholders ($$$$) and CUSIP-like identifiers (9-char
-// alphanumerics containing digits) that Yahoo won't recognize.
+// Skip cash placeholders ($$$$), private investments with no symbol, and
+// CUSIP-like identifiers (9-char alphanumerics containing digits) that Yahoo
+// won't recognize.
 export function isFetchableTicker(ticker) {
-  return !/^\$+$/.test(ticker) && !(/^[A-Z0-9]{9}$/.test(ticker) && /\d/.test(ticker));
+  return ticker !== NO_SYMBOL && !/^\$+$/.test(ticker) && !(/^[A-Z0-9]{9}$/.test(ticker) && /\d/.test(ticker));
 }
 
 export function readExpenseCache() {

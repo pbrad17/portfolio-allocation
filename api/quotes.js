@@ -1,3 +1,5 @@
+import { yahooSymbol } from '../src/utils/ticker.js';
+
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
@@ -57,7 +59,7 @@ export default async function handler(req, res) {
     const batch = tickerList.slice(i, i + BATCH_SIZE);
     const promises = batch.map(async (symbol) => {
       try {
-        const meta = await fetchChartMeta(symbol);
+        const meta = await fetchChartMeta(yahooSymbol(symbol));
         const price = raw(meta?.regularMarketPrice);
         // Explicit null check, not truthiness: a legitimately zero-priced
         // instrument should still be reported rather than silently dropped.

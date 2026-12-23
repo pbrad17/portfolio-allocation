@@ -14,6 +14,7 @@
 
 import { TICKER_DB } from '../data/tickerDb';
 import { formatCurrency } from './formatting';
+import { canonicalTicker } from './ticker';
 
 // Header synonyms, matched case-insensitively after trimming.
 // NOTE: 'average cost basis' is deliberately ABSENT — it is per-share
@@ -190,7 +191,7 @@ export function tableToAccounts(rows, defaultAccountName) {
     const get = (field) => (colMap[field] != null ? row[colMap[field]] : null);
 
     // Fidelity money markets export as "SPAXX**" — strip marker asterisks
-    let rawTicker = cellToText(get('ticker')).trim().toUpperCase().replace(/\*+$/, '');
+    let rawTicker = canonicalTicker(cellToText(get('ticker')).trim().toUpperCase().replace(/\*+$/, ''));
     let name = cellToText(get('securityName')).trim();
     if (!rawTicker && !name) continue;
     const marketValue = parseNumberCell(get('marketValue'));

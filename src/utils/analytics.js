@@ -7,6 +7,7 @@
 
 import { getMarketValue, getPostValue, getRealizedGain, getPortfolioTotal } from './calculations';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
+import { NO_SYMBOL } from './ticker';
 
 const CASH_TICKER_RE = /^\$+$/;
 const isCashTicker = t => CASH_TICKER_RE.test(t || '');
@@ -101,13 +102,14 @@ export function getConcentration(accounts, thresholds = DEFAULT_CONCENTRATION) {
       if (!ticker || value <= 0) continue;
       total += value;
       if (isCashTicker(ticker)) continue; // cash is not a concentration risk
-      const existing = byTicker.get(ticker) || {
-        ticker, name: h.securityName || '', style: h.style || '', value: 0, accounts: [],
+      const key = ticker === NO_SYMBOL ? `name:${h.securityName?.trim().toUpperCase()}` : ticker;
+      const existing = byTicker.get(key) || {
+        key, ticker, name: h.securityName || '', style: h.style || '', value: 0, accounts: [],
       };
       existing.value += value;
       if (!existing.accounts.includes(acct.name)) existing.accounts.push(acct.name);
       if (!existing.name && h.securityName) existing.name = h.securityName;
-      byTicker.set(ticker, existing);
+      byTicker.set(key, existing);
     }
   }
 

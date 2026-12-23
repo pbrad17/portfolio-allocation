@@ -7,6 +7,8 @@ import {
   getUnrealizedGain, getRealizedGain, getGainSummary, hasKnownBasis, isLongTerm,
 } from '../utils/calculations';
 import { formatCurrency, formatPercent, parseAmount } from '../utils/formatting';
+import { isFetchableTicker } from '../utils/expenses';
+import { canonicalTicker } from '../utils/ticker';
 import { getTaxStatus, isSheltered, taxStatusLabel, TAX_STATUSES, TAX_STATUS_OPTIONS } from '../data/accountTax';
 
 function formatWithCommas(value, decimals = 2) {
@@ -132,7 +134,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
   const [dragReady, setDragReady] = useState(false);
 
   const ticker = holding.ticker?.toUpperCase().trim();
-  const isQuotable = !!ticker && !/^\$+$/.test(ticker) && !(/^[A-Z0-9]{9}$/.test(ticker) && /\d/.test(ticker));
+  const isQuotable = !!ticker && isFetchableTicker(ticker);
   const dbEntry = ticker ? TICKER_DB[ticker] : null;
   const csEntry = ticker ? customSecurities[ticker] : null;
   const isCustomStyle = holding.style?.startsWith('Custom: ');
@@ -210,7 +212,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
   const isCashRow = /^\$+$/.test(ticker || '');
 
   const handleTickerBlur = async () => {
-    const ticker = holding.ticker.toUpperCase().trim();
+    const ticker = canonicalTicker(holding.ticker.toUpperCase().trim());
     updateHolding(accountId, holding.id, 'ticker', ticker);
     setNotFound(false);
     setLookupState(null);
