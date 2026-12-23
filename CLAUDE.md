@@ -115,7 +115,9 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
 - `src/utils/tradeList.js` + `components/TradesPanel.jsx` — Trades tab: every
   proposed change as an order, sells first, with cash after trades, oversell
   and cash-shortfall warnings, and a CSV download. `$$$$` is cash, never an
-  order; CUSIPs get no share count. App-only, not in the PDF.
+  order; CUSIPs get no share count. The PDF has a Trades section (default OFF,
+  last in the order) printing the same `getTradeList`; its Est. Gain column and
+  taxable-gain line appear only when the Sell G/L column switch is on.
 - `src/utils/priceStatus.js` — which held tickers have a live price (drives the
   price bar, which claims a date only when all of them do) and `isUsdQuote`:
   a quote in another currency is NEVER used as dollars (status `foreign`).
@@ -290,6 +292,11 @@ sessionStorage to the local profile on disk, so confirm with the advisor).
   features must be verified against an augmented copy of it.
 - VTWNX in the Norman session is styled Investment Grade — should be a
   Custom Security (advisor to fix in-session).
+- PDF statement import, for a later round: accounts held away and prospects, where
+  a statement is all there is. Must work across the major custodians (Fidelity,
+  Schwab, Vanguard, J.P. Morgan), not be built around one. They are real text PDFs,
+  not scans. The advisor will not share one showing account numbers. Read it in the
+  browser, never on a server.
 - Parked: individual-bond auto-populate by CUSIP (no free feed; would need
   custodian data or a paid service).
 - No test harness in-repo: the throwaway verification scripts should become

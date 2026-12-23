@@ -18,6 +18,7 @@ import { contentBounds, fitChart } from '../utils/pdfChart';
 import { fitColumns } from '../utils/pdfColumns';
 import { formatCurrency, formatPercent, formatPrice, formatQuantity, formatDate, formatDateFile } from '../utils/formatting';
 import { computeExpenseData, readExpenseCache } from '../utils/expenses';
+import { getTradeList } from '../utils/tradeList';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
 import { loadPdfOptions, savePdfOptions, clearPdfOptions } from '../utils/pdfOptions';
 
@@ -84,6 +85,7 @@ const PDF_OPTION_DEFAULTS = {
     capitalization: true,
     securities: true,
     expenses: false, // advisor opts in
+    trades: false,
   },
   includeColumns: {
     ticker: true,
@@ -115,7 +117,7 @@ const PDF_OPTION_DEFAULTS = {
     targetPct: true,
     difference: true,
   },
-  sectionOrder: ['summary', 'positions', 'capitalization', 'securities', 'expenses'],
+  sectionOrder: ['summary', 'positions', 'capitalization', 'securities', 'expenses', 'trades'],
   summaryColOrder: DEFAULT_SUM_COL_ORDER,
 };
 
@@ -159,6 +161,17 @@ const ALL_POS_COLS = [
   { key: 'unrealized', toggle: 'unrealized', label: 'Unrl. G/L', width: 11, align: 'right' },
   { key: 'pct', label: '% Hhld', width: 7, align: 'right' },
   { key: 'location', label: 'Location', width: 10, align: 'left', min: 44 },
+];
+
+// The gain column follows the Sell G/L switch, like the Securities page's
+const ALL_TRADE_COLS = [
+  { key: 'action', label: 'Action', width: 8, align: 'left' },
+  { key: 'ticker', label: 'Ticker', width: 10, align: 'left' },
+  { key: 'name', label: 'Security', width: 34, align: 'left', text: true },
+  { key: 'amount', label: 'Amount', width: 13, align: 'right' },
+  { key: 'shares', label: 'Est. Shares', width: 13, align: 'right' },
+  { key: 'price', label: 'Price', width: 11, align: 'right' },
+  { key: 'gain', label: 'Est. Gain', width: 15, align: 'right' },
 ];
 
 function getVisibleCols(includeColumns, columns = ALL_HOLD_COLS) {
@@ -799,12 +812,91 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     );
   }
 
+  function renderTradesPages() {
+    const list = getTradeList(accounts, assumptions.asOfDate);
+    const showGain = includeColumns.realized;
+    const tradeCols = ALL_TRADE_COLS.filter(col => col.key !== 'gain' || showGain);
+    const valGetters = {
+      action: t => (t.side === 'buy' ? 'Buy' : t.full ? 'Sell All' : 'Sell'),
+      ticker: t => t.ticker || '—',
+      name: t => (t.name || '—') + (t.oversold > 0 ? ` (${formatCurrency(t.oversold)} more than the position holds)` : ''),
+      amount: t => formatCurrency(t.amount),
+      shares: t => (t.shares == null ? '—' : formatQuantity(t.shares)),
+      price: t => (t.price > 0 ? '$' + formatPrice(t.price) : '—'),
+      gain: (t, account) => {
+        if (t.side === 'buy') return '';
+        if (account.sheltered) return 'Not Taxable';
+        if (!t.gain) return '—';
+        return formatCurrency(t.gain.amount) + (t.gain.term === true ? ' LT' : t.gain.term === false ? ' ST' : '');
+      },
+    };
+    const { columns: cols, fontSize } = fitColumns(
+      tradeCols, list.accounts.flatMap(a => a.trades.map(t => cellTexts(tradeCols, valGetters, t, a))), { fontSize: 7 }
+    );
+    const taxable = getGainSummary(accounts, assumptions.asOfDate).taxable;
+    const missingBasis = list.accounts.flatMap(a => a.trades).filter(t => t.gainUnknown).length;
+    const row = (t, i, account) => (
+      <View key={t.id} style={[s.row, i % 2 === 0 ? s.rowEven : s.rowAlt]} wrap={false}>
+        {cols.map(col => {
+          const text = valGetters[col.key](t, account);
+          const color = col.key === 'action' ? (t.side === 'sell' ? c.negative : c.positive) : c.text;
+          return <Text key={col.key} style={[s.cell, { width: col.width, textAlign: col.align, fontSize: fontSize(col, text), color }, cellGutter(col.align)]}>{text}</Text>;
+        })}
+      </View>
+    );
+    return (
+      <Page size="LETTER" style={s.page} key="trades">
+        <View style={s.header}>
+          <Text style={s.title}>Proposed Trades</Text>
+          <Text style={s.subtitle}>
+            {assumptions.clientName} | As of {formatDate(assumptions.asOfDate)}
+          </Text>
+        </View>
+        {list.tradeCount === 0 ? <Text style={[s.cell, { fontSize: 9 }]}>No trades proposed.</Text> : (
+          <View>
+            <View style={{ marginBottom: 6 }}>
+              {statLine('Orders', `${list.tradeCount} in ${list.accounts.length} account${list.accounts.length === 1 ? '' : 's'}`)}
+              {statLine('Total Sells', formatCurrency(list.sells))}
+              {statLine('Total Buys', formatCurrency(list.buys))}
+              {showGain && statLine('Est. Taxable Gain', (taxable.sellCount > 0 ? formatCurrency(taxable.realized) : '—')
+                + (missingBasis > 0 ? ` (${missingBasis} sell${missingBasis === 1 ? '' : 's'} missing cost basis, not included)` : ''))}
+            </View>
+            {list.accounts.map(a => (
+              <View key={a.id}>
+                {/* Kept with its first row, so a heading never ends a page */}
+                <View wrap={false}>
+                  <Text style={s.sectionTitle}>{a.name}</Text>
+                  <Text style={{ fontSize: 8, color: c.steelBlue, backgroundColor: c.sectionBg, borderLeftWidth: 2, borderLeftColor: c.steelBlue, paddingHorizontal: 5, paddingBottom: 5 }}>
+                    {a.taxLabel} | Sells {formatCurrency(a.sells)} | Buys {formatCurrency(a.buys)} |{' '}
+                    {a.cashAfter < -1
+                      ? <Text style={{ color: c.negative, fontWeight: 'bold' }}>Short {formatCurrency(-a.cashAfter)} of Cash</Text>
+                      : `Cash After ${formatCurrency(a.cashAfter)}`}
+                  </Text>
+                  <View style={s.tableHeader}>
+                    {cols.map(col => <Text key={col.key} style={[s.th, { width: col.width, textAlign: col.align }, cellGutter(col.align)]}>{col.label}</Text>)}
+                  </View>
+                  {row(a.trades[0], 0, a)}
+                </View>
+                {a.trades.slice(1).map((t, i) => row(t, i + 1, a))}
+              </View>
+            ))}
+            <Text style={{ fontSize: 7, color: c.steelBlue, marginTop: 8 }}>
+              Share counts are estimates at the price shown. A dash there means the order is entered by dollar or face amount.
+              {showGain && ' A dash under Est. Gain means no cost basis is on file.'}
+            </Text>
+          </View>
+        )}
+      </Page>
+    );
+  }
+
   const pageRenderers = {
     summary: renderSummaryPage,
     positions: renderPositionsPages,
     capitalization: renderCapitalizationPage,
     securities: renderSecuritiesPages,
     expenses: renderExpensesPage,
+    trades: renderTradesPages,
   };
 
   return (
@@ -881,6 +973,8 @@ export default function PdfPanel() {
   // cache is only written from the Expenses tab). Drives the UI hint;
   // handleGenerate re-reads fresh at generation time.
   const expenseCacheEmptyUi = useMemo(() => Object.keys(readExpenseCache()).length === 0, []);
+
+  const noTrades = getTradeList(accounts, assumptions.asOfDate).tradeCount === 0;
 
   const anySelected = Object.values(includeSections).some(Boolean);
 
@@ -1000,6 +1094,7 @@ export default function PdfPanel() {
               { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (Domestic / International / Combined) — managed accounts' },
               { key: 'securities', label: 'Securities', desc: 'Per-account holdings detail' },
               { key: 'expenses', label: 'Expenses', desc: 'Fund expense ratios and estimated annual costs', hint: expenseCacheEmptyUi ? '(fetch expense ratios on the Expenses tab first)' : null },
+              { key: 'trades', label: 'Trades', desc: 'Every proposed trade as an order, account by account', hint: noTrades ? '(no trades proposed yet)' : null },
             ].map(({ key, label, desc, hint }) => (
               <label key={key} className="flex items-start gap-3 cursor-pointer group">
                 <input
@@ -1027,7 +1122,7 @@ export default function PdfPanel() {
           <p className="text-sm text-steel-blue mb-3">Reorder Sections in the PDF:</p>
           <div className="space-y-1">
             {visibleOrder.map((key, visIdx) => {
-              const labels = { summary: 'Summary', positions: 'Positions', capitalization: 'Capitalization', securities: 'Securities', expenses: 'Expenses' };
+              const labels = { summary: 'Summary', positions: 'Positions', capitalization: 'Capitalization', securities: 'Securities', expenses: 'Expenses', trades: 'Trades' };
               const fullIdx = sectionOrder.indexOf(key);
               return (
                 <div key={key} className="flex items-center gap-2 py-1.5 px-3 bg-alt-bg rounded border border-border">
@@ -1055,7 +1150,7 @@ export default function PdfPanel() {
         })()}
 
         {/* Column selection boxes */}
-        {(includeSections.summary || includeSections.positions || includeSections.capitalization || includeSections.securities) && (
+        {(includeSections.summary || includeSections.positions || includeSections.capitalization || includeSections.securities || includeSections.trades) && (
           <div className="flex gap-4 flex-wrap">
             {includeSections.summary && (
               <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
@@ -1094,7 +1189,7 @@ export default function PdfPanel() {
                 <p className="text-xs text-text-primary/40 mt-2">Category is always included and locked as the first column.</p>
               </div>
             )}
-            {(includeSections.securities || includeSections.positions) && (
+            {(includeSections.securities || includeSections.positions || includeSections.trades) && (
               <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
                 <p className="text-sm text-steel-blue mb-3">Select Columns for Positions and Securities Pages:</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -1120,7 +1215,7 @@ export default function PdfPanel() {
                     </label>
                   ))}
                 </div>
-                <p className="text-xs text-text-primary/40 mt-2">Security, Style, and Mkt Value are always included. Text auto-sizes as columns are added so everything stays readable. Gain columns add a per-account gains footnote.</p>
+                <p className="text-xs text-text-primary/40 mt-2">Security, Style, and Mkt Value are always included. Text auto-sizes as columns are added so everything stays readable. Gain columns add a per-account gains footnote. Sell G/L also adds the gain column to Trades; the other choices do not change it.</p>
               </div>
             )}
             {includeSections.capitalization && (
