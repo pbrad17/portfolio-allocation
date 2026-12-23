@@ -3,7 +3,7 @@
 // The panel unmounts every time the advisor leaves the tab, so section
 // selection, column toggles and ordering used to reset on every visit — a
 // report configured with the gain columns on had to be reconfigured after any
-// trip back to Securities. Everything is stored under one bp-* key, following
+// trip back to Accounts. Everything is stored under one bp-* key, following
 // the loadColumnState / saveColumnState pattern in ColumnsPopover.jsx.
 //
 // Stored state is always merged against the current defaults rather than
@@ -61,6 +61,8 @@ export function loadPdfOptions(defaults) {
     sectionOrder: mergeOrder(defaults.sectionOrder, stored.sectionOrder),
     summaryColOrder: mergeOrder(defaults.summaryColOrder, stored.summaryColOrder),
     capColOrder: mergeOrder(defaults.capColOrder, stored.capColOrder),
+    holdColOrder: mergeOrder(defaults.holdColOrder, stored.holdColOrder),
+    posColOrder: mergeOrder(defaults.posColOrder, stored.posColOrder),
   };
 }
 

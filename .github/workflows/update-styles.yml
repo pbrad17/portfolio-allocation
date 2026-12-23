@@ -1,0 +1,32 @@
+# Refreshes the Morningstar stock styles and the model funds' mixes every week.
+# The new data goes live only if it passes the checks in the scripts, the unit
+# tests and the build. Otherwise nothing changes and GitHub emails the owner.
+name: Update Morningstar Styles
+on:
+  schedule:
+    - cron: '0 11 * * 6' # Saturday morning, after Friday's holdings are out
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run update-styles
+      - run: npx vitest run
+      - run: npx vite build
+      - name: Publish what changed
+        run: |
+          git add src/data/stockStyles.js src/data/fundMixes.js
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Morningstar stock styles and fund mixes"
+          git push

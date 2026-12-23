@@ -1,7 +1,9 @@
 import { useState, useRef } from 'react';
 import { useAppContext } from '../AppContext';
 import { TICKER_DB } from '../data/tickerDb';
+import { STOCK_STYLES_AS_OF } from '../data/stockStyles';
 import { regionBucket, displayName } from '../data/styleMapping';
+import { formatDate } from '../utils/formatting';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from '../utils/nameSimilarity';
 
 const BATCH_SIZE = 15;
@@ -205,7 +207,8 @@ export default function DatabasePanel() {
       </div>
       <p className="text-xs text-steel-blue/80 mb-4">
         Audits compare the local database against live Yahoo/Morningstar data; accepting a
-        correction stores an override that wins over the built-in database.
+        correction stores an override that wins over the built-in database. U.S. stock styles are Morningstar's
+        as of {formatDate(STOCK_STYLES_AS_OF)} and refresh every week. Prices are always live from Yahoo Finance.
       </p>
 
       {/* Stats row */}

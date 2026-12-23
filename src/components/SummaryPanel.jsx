@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName, summarySections } from '../data/styleMapping';
-import { getSummaryData, getSectionTotal, getGainSummary, getClassificationGaps, getExcludedNote } from '../utils/calculations';
+import ExcludedTable from './ExcludedTable';
+import { getSummaryData, getSectionTotal, getGainSummary, getClassificationGaps, getExcluded } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
 import { moveKey } from '../utils/moveKey';
 import PieChartWidget from './PieChartWidget';
@@ -213,9 +214,7 @@ export default function SummaryPanel() {
             </p>
           )}
 
-          {getExcludedNote(accounts) && (
-            <p className="mt-2 text-sm text-text-primary/70">{getExcludedNote(accounts)}</p>
-          )}
+          <ExcludedTable rows={getExcluded(accounts)} />
 
           {getClassificationGaps(accounts, customSecurities).map(gap => (
             <div key={gap} className="mt-2 text-negative text-sm">{gap}</div>

@@ -39,13 +39,21 @@ test('PDF sections and Capitalization columns can be dragged, and the report sti
   const list = label => page.locator(`xpath=//p[contains(text(),"${label}")]/following-sibling::div[1]`).locator('[data-reorder]');
   const labels = async l => (await list(l).allInnerTexts()).map(t => t.split('\n')[0].trim());
   await page.setViewportSize({ width: 1280, height: 1600 }); // a scroll mid-press cancels the drag
-  await list('Reorder Sections').filter({ hasText: 'Securities' }).dragTo(list('Reorder Sections').filter({ hasText: 'Summary' }));
-  expect((await labels('Reorder Sections'))[0]).toBe('Securities');
+  await list('Reorder Sections').filter({ hasText: 'Accounts' }).dragTo(list('Reorder Sections').filter({ hasText: 'Summary' }));
+  expect((await labels('Reorder Sections'))[0]).toBe('Accounts');
   await list('Capitalization Page').filter({ hasText: 'Target %' }).dragTo(list('Capitalization Page').filter({ hasText: 'Current $' }));
   expect((await labels('Capitalization Page')).slice(0, 2)).toEqual(['Target %', 'Current $']);
+  await list('Accounts Pages').filter({ hasText: 'Mkt Value' }).dragTo(list('Accounts Pages').filter({ hasText: 'Ticker' }));
+  await list('Positions Page').filter({ hasText: 'Location' }).dragTo(list('Positions Page').filter({ hasText: 'Security' }));
   await page.reload();
   await page.click('nav button:has-text("PDF Report")');
   expect((await labels('Capitalization Page')).slice(0, 2)).toEqual(['Target %', 'Current $']);
+  expect((await labels('Accounts Pages')).slice(0, 3)).toEqual(['Mkt Value', 'Ticker', 'Security']);
+  expect((await labels('Positions Page')).slice(0, 3)).toEqual(['Ticker', 'Location', 'Security']);
+  // one switch for a column covers both pages, and columns that always print cannot be turned off
+  await list('Accounts Pages').filter({ hasText: 'Price' }).locator('input').uncheck();
+  await expect(list('Positions Page').filter({ hasText: 'Price' }).locator('input')).not.toBeChecked();
+  await expect(list('Accounts Pages').filter({ hasText: 'Style' }).locator('input')).toBeDisabled();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Download/ }).click();
   await download;

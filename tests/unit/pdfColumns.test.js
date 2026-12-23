@@ -14,6 +14,12 @@ const fit = (rows, width = 400) => fitColumns(cols, rows, { fontSize: 7, measure
 const total = fitted => fitted.columns.reduce((s, c) => s + c.width, 0);
 
 describe('fitColumns', () => {
+  it('keeps text that follows a number from touching it, and leaves the usual order alone', () => {
+    const moved = [cols[0], cols[1], cols[3], cols[2]];
+    expect(fitColumns(moved, [row('Short')], { fontSize: 7, measure, width: 400 }).columns.map(c => c.gap)).toEqual([undefined, undefined, undefined, 8]);
+    expect(fit([row('Short')]).columns.some(c => c.gap)).toBe(false);
+  });
+
   it('uses the whole width', () => {
     expect(total(fit([row('Short')]))).toBeCloseTo(400, 5);
     expect(total(fit([row('x'.repeat(200))]))).toBeCloseTo(400, 5);

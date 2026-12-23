@@ -21,7 +21,7 @@ test('an excluded holding leaves the Summary but stays on Accounts and Positions
   await expect(page.locator('tfoot')).toContainText('$75,000 is excluded from the allocation');
 
   await tab(page, 'Summary');
-  await expect(page.locator('body')).toContainText('SNSXX in Trust ($75,000)');
+  await expect(page.getByRole('table', { name: 'Set Aside' }).locator('tbody tr')).toHaveText(/^SNSXX.*Trust\$75,000$/);
   await expect(page.locator('tfoot')).toContainText('$100,000');
   await tab(page, 'Positions');
   await expect(page.locator('tr', { hasText: 'SNSXX' }).first()).toContainText('Not in Allocation');

@@ -25,7 +25,7 @@ test('Trades is off until ticked, then prints on its own', async ({ page }) => {
   ]);
   await expect(section(page, 'Trades')).not.toBeChecked();
   await section(page, 'Trades').check();
-  for (const other of ['Summary', 'Positions', 'Capitalization', 'Securities']) await section(page, other).uncheck();
+  for (const other of ['Summary', 'Positions', 'Capitalization', 'Accounts']) await section(page, other).uncheck();
   // The gain switch must stay reachable with Trades alone
   await page.locator('label').filter({ hasText: /^Sell G\/L/ }).locator('input').check();
   const download = page.waitForEvent('download');

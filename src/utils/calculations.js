@@ -33,14 +33,11 @@ export function allocationAccounts(accounts) {
     ? { ...a, holdings: a.holdings.filter(h => !h.excluded) } : a));
 }
 
-/** One sentence naming what is left out, or null. `matters` can narrow it. */
-export function getExcludedNote(accounts, matters = () => true) {
-  const out = accounts.flatMap(a => a.holdings
+/** What is left out: [{ ticker, name, account, value }]. `matters` can narrow it. */
+export function getExcluded(accounts, matters = () => true) {
+  return accounts.flatMap(a => a.holdings
     .filter(h => h.excluded && matters(h) && Math.abs(getPostValue(h)) >= 0.005)
-    .map(h => ({ value: getPostValue(h), text: `${h.ticker || h.securityName || 'Unnamed holding'} in ${a.name} (${formatCurrency(getPostValue(h))})` })));
-  if (out.length === 0) return null;
-  const total = out.length > 1 ? ` (${formatCurrency(out.reduce((s, e) => s + e.value, 0))} in total)` : '';
-  return `Set aside and not counted in this allocation${total}: ${out.map(e => e.text).join(', ')}.`;
+    .map(h => ({ ticker: h.ticker || '', name: h.securityName || (h.ticker ? '' : 'Unnamed Holding'), account: a.name, value: getPostValue(h) })));
 }
 
 // ---------------------------------------------------------------------------

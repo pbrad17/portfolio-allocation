@@ -9,7 +9,7 @@ import { displayName, summarySections } from '../data/styleMapping';
 import {
   CAP_TARGET_NOTE,
   getSummaryData, getSectionTotal, getCapitalizationData, getClassificationGaps,
-  getExcludedNote, isEquityHolding,
+  getExcluded, isEquityHolding,
   getAccountTotal, getMarketValue, getPostValue,
   hasKnownBasis, getUnrealizedGain, getRealizedGain, getGainSummary,
 } from '../utils/calculations';
@@ -79,6 +79,44 @@ const ALL_SUM_COLS = [
 // Default order of the toggleable Summary columns (Category is locked first)
 const DEFAULT_SUM_COL_ORDER = ALL_SUM_COLS.filter(c => c.toggleable).map(c => c.key);
 
+const ALL_HOLD_COLS = [
+  { key: 'ticker', label: 'Ticker', width: 8, align: 'left', toggleable: true },
+  { key: 'security', label: 'Security', width: 18, align: 'left', text: true, toggleable: false },
+  { key: 'style', label: 'Style', width: 16, align: 'left', text: true, toggleable: false },
+  { key: 'qty', label: 'Qty', width: 8, align: 'right', toggleable: true },
+  { key: 'price', label: 'Price', width: 8, align: 'right', toggleable: true },
+  { key: 'mktValue', label: 'Mkt Value', width: 12, align: 'right', toggleable: false },
+  // Capital-gain columns (default OFF — reports look identical unless enabled)
+  { key: 'costBasis', label: 'Cost Basis', width: 11, align: 'right', toggleable: true },
+  { key: 'unrealized', label: 'Unrl. G/L', width: 11, align: 'right', toggleable: true },
+  { key: 'realized', label: 'Sell G/L', width: 10, align: 'right', toggleable: true, title: 'Estimated gain realized by proposed sells (LT/ST tagged when acquisition dates are entered)' },
+  { key: 'change', label: 'Change', width: 10, align: 'right', toggleable: true },
+  { key: 'postValue', label: 'Post Value', width: 12, align: 'right', toggleable: true },
+  { key: 'pctAcct', label: '% Acct', width: 8, align: 'right', toggleable: true },
+];
+
+// One row per security across every account. The on/off switches are the
+// Accounts pages' own (`toggle`), so one switch, gains above all, covers both.
+const ALL_POS_COLS = [
+  { key: 'ticker', toggle: 'ticker', label: 'Ticker', width: 9, align: 'left' },
+  { key: 'name', label: 'Security', width: 20, align: 'left', text: true },
+  { key: 'category', label: 'Asset Class', width: 15, align: 'left', text: true },
+  { key: 'accounts', label: 'Accts', width: 5, align: 'right' },
+  { key: 'qty', toggle: 'qty', label: 'Qty', width: 10, align: 'right' },
+  { key: 'price', toggle: 'price', label: 'Price', width: 8, align: 'right' },
+  { key: 'current', label: 'Mkt Value', width: 11, align: 'right' },
+  { key: 'change', toggle: 'change', label: 'Change', width: 10, align: 'right' },
+  { key: 'postValue', toggle: 'postValue', label: 'Post Value', width: 11, align: 'right' },
+  { key: 'unrealized', toggle: 'unrealized', label: 'Unrl. G/L', width: 11, align: 'right' },
+  { key: 'pct', label: '% Hhld', width: 7, align: 'right' },
+  { key: 'location', label: 'Location', width: 10, align: 'left', min: 44 },
+];
+
+const SECTIONS = {
+  summary: 'Summary', positions: 'Positions', capitalization: 'Capitalization',
+  securities: 'Accounts', expenses: 'Expenses', trades: 'Trades',
+};
+
 // Every option on this tab, at its shipped default. Also the merge target for
 // whatever localStorage hands back, so adding or removing a column here is
 // enough — stored copies from older versions adapt (see utils/pdfOptions).
@@ -124,6 +162,8 @@ const PDF_OPTION_DEFAULTS = {
   },
   sectionOrder: ['summary', 'positions', 'capitalization', 'securities', 'expenses', 'trades'],
   summaryColOrder: DEFAULT_SUM_COL_ORDER,
+  holdColOrder: ALL_HOLD_COLS.map(c => c.key),
+  posColOrder: ALL_POS_COLS.map(c => c.key),
   capColOrder: ['currentDollar', 'currentPct', 'changeDollar', 'postDollar', 'postPct', 'targetPct', 'difference'],
 };
 
@@ -136,40 +176,7 @@ function getVisibleSumCols(includeSummaryColumns, summaryColOrder) {
   return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
 
-const ALL_HOLD_COLS = [
-  { key: 'ticker', label: 'Ticker', width: 8, align: 'left', toggleable: true },
-  { key: 'security', label: 'Security', width: 18, align: 'left', text: true, toggleable: false },
-  { key: 'style', label: 'Style', width: 16, align: 'left', text: true, toggleable: false },
-  { key: 'qty', label: 'Qty', width: 8, align: 'right', toggleable: true },
-  { key: 'price', label: 'Price', width: 8, align: 'right', toggleable: true },
-  { key: 'mktValue', label: 'Mkt Value', width: 12, align: 'right', toggleable: false },
-  // Capital-gain columns (default OFF — reports look identical unless enabled)
-  { key: 'costBasis', label: 'Cost Basis', width: 11, align: 'right', toggleable: true },
-  { key: 'unrealized', label: 'Unrl. G/L', width: 11, align: 'right', toggleable: true },
-  { key: 'realized', label: 'Sell G/L', width: 10, align: 'right', toggleable: true },
-  { key: 'change', label: 'Change', width: 10, align: 'right', toggleable: true },
-  { key: 'postValue', label: 'Post Value', width: 12, align: 'right', toggleable: true },
-  { key: 'pctAcct', label: '% Acct', width: 8, align: 'right', toggleable: true },
-];
-
-// One row per security across every account. The toggles are the Securities
-// page's, so one switch (gains above all) covers both.
-const ALL_POS_COLS = [
-  { key: 'ticker', toggle: 'ticker', label: 'Ticker', width: 9, align: 'left' },
-  { key: 'name', label: 'Security', width: 20, align: 'left', text: true },
-  { key: 'category', label: 'Asset Class', width: 15, align: 'left', text: true },
-  { key: 'accounts', label: 'Accts', width: 5, align: 'right' },
-  { key: 'qty', toggle: 'qty', label: 'Qty', width: 10, align: 'right' },
-  { key: 'price', toggle: 'price', label: 'Price', width: 8, align: 'right' },
-  { key: 'current', label: 'Mkt Value', width: 11, align: 'right' },
-  { key: 'change', toggle: 'change', label: 'Change', width: 10, align: 'right' },
-  { key: 'postValue', toggle: 'postValue', label: 'Post Value', width: 11, align: 'right' },
-  { key: 'unrealized', toggle: 'unrealized', label: 'Unrl. G/L', width: 11, align: 'right' },
-  { key: 'pct', label: '% Hhld', width: 7, align: 'right' },
-  { key: 'location', label: 'Location', width: 10, align: 'left', min: 44 },
-];
-
-// The gain column follows the Sell G/L switch, like the Securities page's
+// The gain column follows the Sell G/L switch, like the Accounts pages'
 const ALL_TRADE_COLS = [
   { key: 'action', label: 'Action', width: 8, align: 'left' },
   { key: 'ticker', label: 'Ticker', width: 10, align: 'left' },
@@ -180,10 +187,12 @@ const ALL_TRADE_COLS = [
   { key: 'gain', label: 'Est. Gain', width: 15, align: 'right' },
 ];
 
-function getVisibleCols(includeColumns, columns = ALL_HOLD_COLS) {
-  return columns === ALL_POS_COLS
-    ? columns.filter(c => !c.toggle || includeColumns[c.toggle])
-    : columns.filter(c => !c.toggleable || includeColumns[c.key]);
+// The key of the switch that hides a column, or null when it always prints
+const switchOf = col => col.toggle ?? (col.toggleable ? col.key : null);
+const inOrder = (columns, order) => order.map(key => columns.find(c => c.key === key));
+
+function getVisibleCols(includeColumns, columns, order) {
+  return inOrder(columns, order).filter(c => !switchOf(c) || includeColumns[switchOf(c)]);
 }
 
 // The text of every cell, for fitColumns to measure
@@ -210,8 +219,8 @@ function signedCurrency(value) {
 // Horizontal gutter so left-aligned text (long security names especially)
 // never runs into the next column. Right-aligned numeric cells get a small
 // left inset for the same reason on wrap.
-function cellGutter(align) {
-  return align === 'left' ? { paddingRight: 6 } : { paddingLeft: 3 };
+function cellGutter(align, gap) {
+  return align === 'left' ? { paddingRight: 6, paddingLeft: gap || 0 } : { paddingLeft: 3 };
 }
 
 const ALL_CAP_COLS = [
@@ -231,10 +240,9 @@ function getVisibleCapCols(includeCapColumns, capColOrder) {
   return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
 
-function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, capColOrder, expenseData, expenseCacheEmpty, positions }) {
-  const excludedNote = getExcludedNote(accounts);
-  const excludedEquityNote = getExcludedNote(accounts.filter(a => a.managed !== false), isEquityHolding);
-  const summaryNotes = [...classificationGaps, excludedNote].filter(Boolean);
+function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, capColOrder, holdColOrder, posColOrder, expenseData, expenseCacheEmpty, positions }) {
+  const excluded = getExcluded(accounts);
+  const excludedEquity = getExcluded(accounts.filter(a => a.managed !== false), isEquityHolding);
   const c = PALETTES[theme] || PALETTES.light;
   const s = stylesCache[theme] || stylesCache.light;
   // Sub-rows (e.g. Municipal Bonds under Investment Grade) are already
@@ -254,6 +262,33 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
   const sumCols = getVisibleSumCols(includeSummaryColumns, summaryColOrder);
 
   const capCols = getVisibleCapCols(includeCapColumns, capColOrder);
+
+  const EXCLUDED_COLS = [
+    { key: 'ticker', label: 'Ticker', width: '13%', align: 'left' },
+    { key: 'name', label: 'Security', width: '40%', align: 'left' },
+    { key: 'account', label: 'Account', width: '32%', align: 'left' },
+    { key: 'value', label: 'Amount', width: '15%', align: 'right' },
+  ];
+
+  /** Holdings set aside, in a small table. Row height is EXCLUDED_ROW_H. */
+  function renderExcluded(rows, title = 'Set Aside, Not Counted in This Allocation', columns = EXCLUDED_COLS) {
+    if (rows.length === 0) return null;
+    const line = (key, row, style, bold) => (
+      <View key={key} style={[s.row, { paddingVertical: 1.5 }, style]}>
+        {columns.map(col => (
+          <Text key={col.key} style={[s.cell, { fontSize: 6.5, width: col.width, textAlign: col.align }, cellGutter(col.align), bold ? { fontWeight: 'bold' } : {}]}>{row[col.key]}</Text>
+        ))}
+      </View>
+    );
+    return (
+      <View style={{ marginTop: 8 }} wrap={false}>
+        <Text style={{ fontSize: 7, fontWeight: 'bold', color: c.steelBlue, marginBottom: 2, paddingHorizontal: 4 }}>{title}</Text>
+        {line('head', Object.fromEntries(EXCLUDED_COLS.map(col => [col.key, col.label])), { backgroundColor: c.headerBg }, true)}
+        {rows.map((r, i) => line(i, { ...r, value: formatCurrency(r.value) }, i % 2 === 0 ? s.rowEven : s.rowAlt))}
+        {rows.length > 1 && line('total', { ticker: 'Total', value: formatCurrency(rows.reduce((sum, r) => sum + r.value, 0)) }, { backgroundColor: c.darkBg }, true)}
+      </View>
+    );
+  }
 
   const CAP_GROUPS = [
     { label: 'Large', indices: [0, 1] },
@@ -404,8 +439,11 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     const ROW_H = 14.9;
     const GRAND_TOTAL_H = 18;
     const ROLLUP_NOTE_H = hasRollupRows ? 14 : 0;
-    const GAP_NOTES_H = summaryNotes.reduce((h, note) => h + 4 + 9 * Math.max(2, Math.ceil(note.length / 150)), 0);
-    const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRows.length * ROW_H + GRAND_TOTAL_H + ROLLUP_NOTE_H + GAP_NOTES_H;
+    const EXCLUDED_ROW_H = 11.5;
+    const EXCLUDED_H = excluded.length === 0 ? 0 : 19 + EXCLUDED_ROW_H * (1 + excluded.length + (excluded.length > 1 ? 1 : 0)
+      + excluded.filter(e => e.name.length > 60 || e.account.length > 48).length); // a long name takes two lines
+    const GAP_NOTES_H = classificationGaps.reduce((h, note) => h + 4 + 9 * Math.max(2, Math.ceil(note.length / 150)), 0);
+    const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRows.length * ROW_H + GRAND_TOTAL_H + ROLLUP_NOTE_H + GAP_NOTES_H + EXCLUDED_H;
     const available = PAGE_USABLE - estUsed - 24; // chart margins + safety
 
     return (
@@ -440,9 +478,11 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
           </Text>
         )}
 
-        {summaryNotes.map(gap => (
+        {classificationGaps.map(gap => (
           <Text key={gap} style={{ fontSize: 6.5, color: c.steelBlue, marginTop: 4, paddingHorizontal: 4 }}>{gap}</Text>
         ))}
+
+        {renderExcluded(excluded)}
 
         {chartImage && <Image src={chartImage.src} style={[s.chartImg, fitChart(chartImage.width, chartImage.height, available)]} />}
       </Page>
@@ -471,15 +511,15 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
               capData.coverage.excluded.map(e => `${displayName(e.category)} ${formatCurrency(e.post)}`).join(', ') +
               `. These appear on the Summary page.`
             : 'Percentages are shares of style-boxed equity (the U.S. and International size / value-growth grid).'}
-          {excludedEquityNote ? ` ${excludedEquityNote}` : ''}
           {includeCapColumns.targetPct || includeCapColumns.difference ? ` ${CAP_TARGET_NOTE}` : ''}
         </Text>
+        {renderExcluded(excludedEquity)}
       </Page>
     );
   }
 
   function renderSecuritiesPages() {
-    const shownCols = getVisibleCols(includeColumns);
+    const shownCols = getVisibleCols(includeColumns, ALL_HOLD_COLS, holdColOrder);
     const fs = holdingsFontSize(shownCols.length);
     const gainColsOn = includeColumns.costBasis || includeColumns.unrealized || includeColumns.realized;
     const valGetters = {
@@ -563,7 +603,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
           </View>
           <View style={s.tableHeader}>
             {visCols.map(col => (
-              <Text key={col.key} style={[s.th, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align)]}>{col.label}</Text>
+              <Text key={col.key} style={[s.th, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align, col.gap)]}>{col.label}</Text>
             ))}
           </View>
           {acct.holdings.filter(h => h.ticker).map((h, i) => (
@@ -571,17 +611,13 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
             // security names previously split across page boundaries
             <View key={h.id || i} style={[s.row, i % 2 === 0 ? s.rowEven : s.rowAlt]} wrap={false}>
               {visCols.map(col => (
-                <Text key={col.key} style={[s.cell, { fontSize: fontSize(col, valGetters[col.key](h, acctTotal, sheltered)), width: col.width, textAlign: col.align }, cellGutter(col.align), gainColor(h, col.key, sheltered)]}>
+                <Text key={col.key} style={[s.cell, { fontSize: fontSize(col, valGetters[col.key](h, acctTotal, sheltered)), width: col.width, textAlign: col.align }, cellGutter(col.align, col.gap), gainColor(h, col.key, sheltered)]}>
                   {valGetters[col.key](h, acctTotal, sheltered)}
                 </Text>
               ))}
             </View>
           ))}
-          {getExcludedNote([acct]) && (
-            <Text style={{ fontSize: 7, color: c.steelBlue, marginTop: 6, paddingHorizontal: 4 }}>
-              This account's total includes money set aside and not counted in the allocation: {acct.holdings.filter(h => h.excluded).map(h => `${h.ticker || h.securityName} (${formatCurrency(getPostValue(h))})`).join(', ')}.
-            </Text>
-          )}
+          {renderExcluded(getExcluded([acct]), 'Set Aside: Included in This Account, Not Counted in the Allocation', EXCLUDED_COLS.filter(col => col.key !== 'account').map(col => (col.key === 'name' ? { ...col, width: '72%' } : col)))}
           {showGainsLine && (
             <View style={{ marginTop: 6, paddingHorizontal: 4 }} wrap={false}>
               {gains.positionsWithBasis > 0 && (
@@ -629,7 +665,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
   function renderPositionsPages() {
     const { largest } = positions;
     const lotCount = positions.positions.reduce((n, p) => n + p.lotCount, 0);
-    const shownCols = getVisibleCols(includeColumns, ALL_POS_COLS);
+    const shownCols = getVisibleCols(includeColumns, ALL_POS_COLS, posColOrder);
     const fs = holdingsFontSize(shownCols.length);
     const taxColors = { taxable: c.steelBlue, deferred: c.accent, free: c.positive };
     const valGetters = {
@@ -646,7 +682,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
       unrealized: p => (p.unrealizedGain == null ? '—' : formatCurrency(p.unrealizedGain) + (p.basisComplete ? '' : '*')),
     };
     const cell = (p, col) => {
-      const box = [{ width: col.width }, cellGutter(col.align)];
+      const box = [{ width: col.width }, cellGutter(col.align, col.gap)];
       if (col.key === 'location') {
         return (
           <View key={col.key} style={[...box, { paddingLeft: 6, paddingTop: 1 }]}>
@@ -683,7 +719,6 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
         && 'A dash means no cost basis is on file.',
       positions.unidentified.count > 0
         && `The total includes ${formatCurrency(positions.unidentified.value)} in ${positions.unidentified.count} holding${positions.unidentified.count === 1 ? '' : 's'} with no symbol or name, not listed above.`,
-      excludedNote && excludedNote.replace('not counted in this allocation', 'not counted in the allocation, but included above'),
     ].filter(Boolean);
     return (
       <Page size="LETTER" style={s.page} key="positions">
@@ -710,7 +745,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
         </View>
         <View style={s.tableHeader} fixed>
           {cols.map(col => (
-            <Text key={col.key} style={[s.th, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align), col.key === 'location' ? { paddingLeft: 6 } : {}]}>{col.label}</Text>
+            <Text key={col.key} style={[s.th, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align, col.gap), col.key === 'location' ? { paddingLeft: 6 } : {}]}>{col.label}</Text>
           ))}
         </View>
         {positions.positions.map((p, i) => (
@@ -720,7 +755,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
         ))}
         <View style={s.totalRow} wrap={false}>
           {cols.map(col => (
-            <Text key={col.key} style={[s.cellAccent, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align)]}>{totals[col.key] || ''}</Text>
+            <Text key={col.key} style={[s.cellAccent, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align, col.gap)]}>{totals[col.key] || ''}</Text>
           ))}
         </View>
         {footNotes.length > 0 && <View style={{ marginTop: 8 }} wrap={false}>
@@ -728,6 +763,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
             <Text key={note} style={{ fontSize: 7, color: c.steelBlue, marginBottom: 2 }}>{note}</Text>
           ))}
         </View>}
+        {renderExcluded(excluded, 'Set Aside: Included Above, Not Counted in the Allocation')}
       </Page>
     );
   }
@@ -915,6 +951,31 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
   );
 }
 
+/** One page's columns: check them on or off, and drag them into order. */
+function ColumnPicker({ page, columns, checked, onToggle, setOrder, note }) {
+  return (
+    <div className="bg-dark-bg rounded-lg p-4 border border-border">
+      <p className="text-sm text-steel-blue mb-3">{`Select and Reorder Columns for ${page}:`}</p>
+      <ReorderList
+        items={columns}
+        onMove={(key, toKey) => setOrder(prev => moveKey(prev, key, toKey))}
+        rowClassName="py-1 px-2 bg-alt-bg border border-border"
+      >
+        {col => {
+          const key = switchOf(col);
+          return (
+            <label className={`flex items-center gap-2 flex-1 group ${key ? 'cursor-pointer' : ''}`} title={col.title}>
+              <input type="checkbox" checked={key ? checked[key] : true} disabled={!key} onChange={() => onToggle(key)} className="accent-accent" />
+              <span className={`text-sm ${key ? 'group-hover:text-accent transition-colors' : 'text-text-primary/50'}`}>{col.label}</span>
+            </label>
+          );
+        }}
+      </ReorderList>
+      <p className="text-xs text-text-primary/40 mt-2">{note}</p>
+    </div>
+  );
+}
+
 export default function PdfPanel() {
   const { accounts, assumptions, theme, showZeroRows, customSecurities, summaryView } = useAppContext();
   const targetProfile = TARGET_PROFILES[assumptions.targetProfile] || {};
@@ -930,13 +991,15 @@ export default function PdfPanel() {
   const [sectionOrder, setSectionOrder] = useState(restored.sectionOrder);
   const [summaryColOrder, setSummaryColOrder] = useState(restored.summaryColOrder);
   const [capColOrder, setCapColOrder] = useState(restored.capColOrder);
+  const [holdColOrder, setHoldColOrder] = useState(restored.holdColOrder);
+  const [posColOrder, setPosColOrder] = useState(restored.posColOrder);
 
   useEffect(() => {
     savePdfOptions({
       includeSections, includeColumns, includeSummaryColumns,
-      includeCapColumns, sectionOrder, summaryColOrder, capColOrder,
+      includeCapColumns, sectionOrder, summaryColOrder, capColOrder, holdColOrder, posColOrder,
     });
-  }, [includeSections, includeColumns, includeSummaryColumns, includeCapColumns, sectionOrder, summaryColOrder, capColOrder]);
+  }, [includeSections, includeColumns, includeSummaryColumns, includeCapColumns, sectionOrder, summaryColOrder, capColOrder, holdColOrder, posColOrder]);
 
   const resetOptions = () => {
     clearPdfOptions();
@@ -947,6 +1010,8 @@ export default function PdfPanel() {
     setSectionOrder([...PDF_OPTION_DEFAULTS.sectionOrder]);
     setSummaryColOrder([...PDF_OPTION_DEFAULTS.summaryColOrder]);
     setCapColOrder([...PDF_OPTION_DEFAULTS.capColOrder]);
+    setHoldColOrder([...PDF_OPTION_DEFAULTS.holdColOrder]);
+    setPosColOrder([...PDF_OPTION_DEFAULTS.posColOrder]);
   };
 
   const toggleSection = (key) => {
@@ -1042,6 +1107,8 @@ export default function PdfPanel() {
           sectionOrder={sectionOrder}
           summaryColOrder={summaryColOrder}
           capColOrder={capColOrder}
+          holdColOrder={holdColOrder}
+          posColOrder={posColOrder}
           expenseData={expenseData}
           expenseCacheEmpty={expenseCacheEmpty}
           positions={{ ...household, positions: sortPositions(household.positions, sortKey, sortDir) }}
@@ -1060,7 +1127,7 @@ export default function PdfPanel() {
       alert(`PDF report failed: ${e?.message || e}`);
     }
     setGenerating(false);
-  }, [summaryView, accounts, assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, theme, fileName, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, capColOrder]);
+  }, [summaryView, accounts, assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, theme, fileName, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, capColOrder, holdColOrder, posColOrder]);
 
   return (
     <div>
@@ -1084,7 +1151,7 @@ export default function PdfPanel() {
               { key: 'summary', label: 'Summary', desc: `Household rollup table + pie chart (${summaryView === 'model' ? 'Model' : 'Condensed'} view, set on the Summary tab)` },
               { key: 'positions', label: 'Positions', desc: 'Each security once, in the order sorted on the Positions tab' },
               { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (Combined / U.S. / International) — managed accounts' },
-              { key: 'securities', label: 'Securities', desc: 'Per-account holdings detail' },
+              { key: 'securities', label: SECTIONS.securities, desc: 'Per-account holdings detail' },
               { key: 'expenses', label: 'Expenses', desc: 'Fund expense ratios and estimated annual costs', hint: expenseCacheEmptyUi ? '(fetch expense ratios on the Expenses tab first)' : null },
               { key: 'trades', label: 'Trades', desc: 'Every proposed trade as an order, account by account', hint: noTrades ? '(no trades proposed yet)' : null },
             ].map(({ key, label, desc, hint }) => (
@@ -1117,7 +1184,7 @@ export default function PdfPanel() {
             onMove={(key, toKey) => setSectionOrder(prev => moveKey(prev, key, toKey))}
             rowClassName="py-1.5 px-3 bg-alt-bg border border-border"
           >
-            {({ key }) => <span className="text-sm flex-1 capitalize">{key}</span>}
+            {({ key }) => <span className="text-sm flex-1">{SECTIONS[key]}</span>}
           </ReorderList>
         </div>
           );
@@ -1125,81 +1192,26 @@ export default function PdfPanel() {
 
         {/* Column selection boxes */}
         {(includeSections.summary || includeSections.positions || includeSections.capitalization || includeSections.securities || includeSections.trades) && (
-          <div className="flex gap-4 flex-wrap">
+          <div className="grid sm:grid-cols-2 gap-4">
             {includeSections.summary && (
-              <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
-                <p className="text-sm text-steel-blue mb-3">Select and Reorder Columns for Summary Page:</p>
-                <ReorderList
-                  items={summaryColOrder.map(key => ALL_SUM_COLS.find(c => c.key === key))}
-                  onMove={(key, toKey) => setSummaryColOrder(prev => moveKey(prev, key, toKey))}
-                  rowClassName="py-1 px-2 bg-alt-bg border border-border"
-                >
-                  {col => (
-                    <label className="flex items-center gap-2 flex-1 cursor-pointer group">
-                      <input
-                        type="checkbox"
-                        checked={includeSummaryColumns[col.key]}
-                        onChange={() => toggleSummaryColumn(col.key)}
-                        className="accent-accent"
-                      />
-                      <span className="text-sm group-hover:text-accent transition-colors">{col.label}</span>
-                    </label>
-                  )}
-                </ReorderList>
-                <p className="text-xs text-text-primary/40 mt-2">Category is always included and locked as the first column.</p>
-              </div>
+              <ColumnPicker page="Summary Page" columns={inOrder(ALL_SUM_COLS, summaryColOrder)} checked={includeSummaryColumns}
+                onToggle={toggleSummaryColumn} setOrder={setSummaryColOrder}
+                note="Category is always included and locked as the first column." />
             )}
-            {(includeSections.securities || includeSections.positions || includeSections.trades) && (
-              <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
-                <p className="text-sm text-steel-blue mb-3">Select Columns for Positions and Securities Pages:</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { key: 'ticker', label: 'Ticker' },
-                    { key: 'qty', label: 'Qty' },
-                    { key: 'price', label: 'Price' },
-                    { key: 'change', label: 'Change' },
-                    { key: 'postValue', label: 'Post Value' },
-                    { key: 'pctAcct', label: '% Acct' },
-                    { key: 'costBasis', label: 'Cost Basis' },
-                    { key: 'unrealized', label: 'Unrl. G/L' },
-                    { key: 'realized', label: 'Sell G/L', title: 'Estimated gain realized by proposed sells (LT/ST tagged when acquisition dates are entered)' },
-                  ].map(({ key, label, title }) => (
-                    <label key={key} className="flex items-center gap-2 cursor-pointer group" title={title}>
-                      <input
-                        type="checkbox"
-                        checked={includeColumns[key]}
-                        onChange={() => toggleColumn(key)}
-                        className="accent-accent"
-                      />
-                      <span className="text-sm group-hover:text-accent transition-colors">{label}</span>
-                    </label>
-                  ))}
-                </div>
-                <p className="text-xs text-text-primary/40 mt-2">Security, Style, and Mkt Value are always included. Text auto-sizes as columns are added so everything stays readable. Gain columns add a per-account gains footnote. Sell G/L also adds the gain column to Trades; the other choices do not change it.</p>
-              </div>
+            {includeSections.positions && (
+              <ColumnPicker page="Positions Page" columns={inOrder(ALL_POS_COLS, posColOrder)} checked={includeColumns}
+                onToggle={toggleColumn} setOrder={setPosColOrder}
+                note="Grayed columns always print. The others switch on and off together with the same column on the Accounts pages." />
+            )}
+            {(includeSections.securities || includeSections.trades) && (
+              <ColumnPicker page="Accounts Pages" columns={inOrder(ALL_HOLD_COLS, holdColOrder)} checked={includeColumns}
+                onToggle={toggleColumn} setOrder={setHoldColOrder}
+                note="Security, Style, and Mkt Value always print. Text gets smaller as columns are added so everything stays readable. Gain columns add a per-account gains summary; Sell G/L also adds estimated gains to the Trades page." />
             )}
             {includeSections.capitalization && (
-              <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
-                <p className="text-sm text-steel-blue mb-3">Select and Reorder Columns for Capitalization Page:</p>
-                <ReorderList
-                  items={capColOrder.map(key => ALL_CAP_COLS.find(c => c.key === key))}
-                  onMove={(key, toKey) => setCapColOrder(prev => moveKey(prev, key, toKey))}
-                  rowClassName="py-1 px-2 bg-alt-bg border border-border"
-                >
-                  {col => (
-                    <label className="flex items-center gap-2 flex-1 cursor-pointer group">
-                      <input
-                        type="checkbox"
-                        checked={includeCapColumns[col.key]}
-                        onChange={() => toggleCapColumn(col.key)}
-                        className="accent-accent"
-                      />
-                      <span className="text-sm group-hover:text-accent transition-colors">{col.label}</span>
-                    </label>
-                  )}
-                </ReorderList>
-                <p className="text-xs text-text-primary/40 mt-2">Style is always included and locked as the first column.</p>
-              </div>
+              <ColumnPicker page="Capitalization Page" columns={inOrder(ALL_CAP_COLS, capColOrder)} checked={includeCapColumns}
+                onToggle={toggleCapColumn} setOrder={setCapColOrder}
+                note="Style is always included and locked as the first column." />
             )}
           </div>
         )}

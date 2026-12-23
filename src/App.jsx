@@ -83,7 +83,7 @@ function AppContent() {
                 <path d="M44 24 A20 20 0 0 1 14 41.3 L24 24 Z" fill="var(--theme-steel-blue)" opacity="0.85" />
                 <path d="M14 41.3 A20 20 0 0 1 24 4 L24 24 Z" fill="var(--theme-header-bg)" opacity="0.85" />
               </svg>
-              <h1 className="text-2xl font-bold tracking-wide">Pbrad's Portfolio Allocation Tool</h1>
+              <h1 className="text-2xl font-bold tracking-wide">Portfolio Allocation Tool</h1>
             </div>
             {assumptions.clientName && (
               <p className="text-steel-blue text-sm mt-1">

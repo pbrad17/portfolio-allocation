@@ -31,6 +31,8 @@ const DEFAULTS = {
   sectionOrder: ['summary', 'capitalization', 'securities', 'expenses'],
   summaryColOrder: ['portfolioDollar', 'portfolioPct', 'overallDollar', 'overallPct', 'targetPct', 'reallocation', 'difference'],
   capColOrder: ['currentDollar', 'currentPct', 'targetPct'],
+  holdColOrder: ['ticker', 'security', 'mktValue'],
+  posColOrder: ['ticker', 'name', 'current'],
 };
 
 beforeEach(() => store.clear());

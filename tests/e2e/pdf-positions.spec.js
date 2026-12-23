@@ -19,7 +19,7 @@ test('a saved REIT loads as Real Estate, and Positions prints in the PDF', async
   await page.click('nav button:has-text("PDF Report")');
   const section = name => page.locator('label').filter({ hasText: new RegExp(`^${name}`) }).locator('input').first();
   await expect(section('Positions')).toBeChecked();
-  for (const other of ['Summary', 'Capitalization', 'Securities']) await section(other).uncheck();
+  for (const other of ['Summary', 'Capitalization', 'Accounts']) await section(other).uncheck();
   await page.locator('label').filter({ hasText: /^Unrl. G\/L/ }).locator('input').check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Download/ }).click();

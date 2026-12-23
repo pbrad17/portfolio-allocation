@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
 import { displayName } from '../data/styleMapping';
-import { CAP_TARGET_NOTE, getCapitalizationData, getExcludedNote, isEquityHolding } from '../utils/calculations';
+import ExcludedTable from './ExcludedTable';
+import { CAP_TARGET_NOTE, getCapitalizationData, getExcluded, isEquityHolding } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
 import { moveKey } from '../utils/moveKey';
 import ColumnsPopover, { loadColumnState, saveColumnState } from './ColumnsPopover';
@@ -230,9 +231,7 @@ export default function CapitalizationPanel() {
       </div>
 
       <CoverageNote coverage={coverage} />
-      {getExcludedNote(scopedAccounts, isEquityHolding) && (
-        <p className="mt-2 text-xs text-text-primary/70">{getExcludedNote(scopedAccounts, isEquityHolding)}</p>
-      )}
+      <ExcludedTable rows={getExcluded(scopedAccounts, isEquityHolding)} />
     </div>
   );
 }

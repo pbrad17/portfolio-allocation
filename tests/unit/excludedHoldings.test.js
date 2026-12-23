@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  getSummaryData, getCapitalizationData, getClassificationGaps, getExcludedNote, getAccountTotal,
+  getSummaryData, getCapitalizationData, getClassificationGaps, getExcluded, getAccountTotal,
 } from '../../src/utils/calculations.js';
 import { getPortfolioAnalysis } from '../../src/utils/analytics.js';
 import { getHouseholdPositions } from '../../src/utils/householdPositions.js';
@@ -51,16 +51,14 @@ describe('a holding excluded from the allocation', () => {
   });
 });
 
-describe('getExcludedNote', () => {
-  it('names the holding, its account and its value', () => {
-    expect(getExcludedNote(household(vacation))).toBe('Set aside and not counted in this allocation: SNSXX in Trust ($75,000).');
-  });
-
-  it('adds up several, and says nothing when there is nothing to say', () => {
-    expect(getExcludedNote(household(vacation, h('', 'Cash', 5000, { securityName: 'Escrow', excluded: true }))))
-      .toBe('Set aside and not counted in this allocation ($80,000 in total): SNSXX in Trust ($75,000), Escrow in Trust ($5,000).');
-    expect(getExcludedNote(household())).toBeNull();
-    expect(getExcludedNote(household(h('', '', 0, { excluded: true })))).toBeNull();
+describe('getExcluded', () => {
+  it('lists each holding set aside, with its account and amount', () => {
+    expect(getExcluded(household(vacation, h('', 'Cash', 5000, { securityName: 'Escrow', excluded: true })))).toEqual([
+      { ticker: 'SNSXX', name: vacation.securityName || '', account: 'Trust', value: 75000 },
+      { ticker: '', name: 'Escrow', account: 'Trust', value: 5000 },
+    ]);
+    expect(getExcluded(household())).toEqual([]);
+    expect(getExcluded(household(h('', '', 0, { excluded: true })))).toEqual([]);
   });
 });
 

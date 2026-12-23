@@ -7,7 +7,7 @@ const PAGE_W = 544; // LETTER 612pt minus page padding (30 each side) and row pa
 const SLACK = 1;    // measuring and printing differ by a hair
 const MIN_SCALE = 0.85;
 
-const gutter = col => (col.align === 'left' ? 6 : 3); // keep in step with cellGutter in PdfPanel
+const gutter = col => (col.align === 'left' ? 6 : 3) + (col.gap || 0); // keep in step with cellGutter in PdfPanel
 
 let canvas;
 /** Printed width of text in points. Arial and Helvetica share their metrics. */
@@ -18,13 +18,17 @@ export function measureText(text, size, bold) {
 }
 
 /**
- * @param columns  { key, label, width (relative), align, text?, min? }; `text`
+ * @param ordered  { key, label, width (relative), align, text?, min? }; `text`
  *                 columns may be narrower than their longest entry
  * @param rows     one { [key]: string } per row
  * @param totals   the bold bottom row, same shape
- * @returns { columns with width in points, fontSize(col, text) }
+ * @returns { columns with width in points (and `gap`, extra room on the left), fontSize(col, text) }
  */
-export function fitColumns(columns, rows, { fontSize, totals = {}, measure = measureText, width = PAGE_W }) {
+export function fitColumns(ordered, rows, { fontSize, totals = {}, measure = measureText, width = PAGE_W }) {
+  // Text right after a number would touch it: numbers end where text starts
+  const columns = ordered.map((col, i) => (
+    col.align === 'left' && ordered[i - 1]?.align === 'right' ? { ...col, gap: 8 } : col
+  ));
   const need = columns.map(col => Math.max(
     col.min || 0,
     measure(col.label, fontSize, true) + gutter(col) + SLACK,
