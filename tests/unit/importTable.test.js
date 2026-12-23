@@ -192,6 +192,12 @@ describe('Schwab Advisor Center totals block above the header', () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it('keeps the lines above the holdings, but only when the file is one account', () => {
+    expect(block('$3,250.50 ', '$250.50 ', header, vti).accounts[0].source).toContain('Positions for Single Account');
+    const two = load('Account 12346561', 'Account Name,Symbol,Quantity,Price', 'One,VTI,1,300', 'Two,VOO,1,500');
+    expect(two.accounts.map(a => a.source)).toEqual([undefined, undefined]);
+  });
+
   it('keeps a margin balance negative', () => {
     expect(rows(block('$2,500.00 ', '($500.00)', header, vti))[0].quantity).toBe(-500);
   });

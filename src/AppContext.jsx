@@ -3,6 +3,7 @@ import { TICKER_DB } from './data/tickerDb';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './utils/nameSimilarity';
 import { findSessionHolding, classifyImported, carryExclusions, correctStyle, repairPrivateNames } from './utils/sessionLookup';
 import { todayIso } from './utils/formatting';
+import { keepFullSell, mergeHoldings } from './utils/updateAccounts';
 import { isUsdQuote } from './utils/priceStatus';
 import { isFetchableTicker } from './utils/expenses';
 import { canonicalTicker } from './utils/ticker';
@@ -526,7 +527,9 @@ export function AppProvider({ children }) {
   // session doesn't keep an empty shell next to real imports.
   // Both modes keep the advisor's name/style corrections from the session, and
   // replacing keeps what was excluded; returns the exclusions that were lost.
-  const importAccounts = useCallback((files, mode) => {
+  // 'update' refreshes the accounts named in `targets` (one id per file, null for
+  // a new account) and leaves every other account alone.
+  const importAccounts = useCallback((files, mode, targets = []) => {
     const known = {
       accounts: accountsRef.current,
       customSecurities: customRef.current,
@@ -536,11 +539,18 @@ export function AppProvider({ children }) {
     const { accounts: imported, lost } = mode === 'replace'
       ? carryExclusions(classified, known.accounts) : { accounts: classified, lost: [] };
     setAccounts(prev => {
-      const keep = mode === 'add'
+      const keep = mode !== 'replace'
         ? prev.filter(a => a.holdings.some(h => h.ticker) || !/^Account \d+$/.test(a.name))
         : [];
       let nextId = Math.max(0, ...keep.map(a => a.id));
-      const added = imported.map(a => ({
+      const updated = keep.map(a => {
+        const file = mode === 'update' && imported[targets.indexOf(a.id)];
+        if (!file) return a;
+        const holdings = mergeHoldings(a.holdings, file.holdings).holdings
+          .map(h => (h.id ? h : { ...createEmptyHolding(), ...h }));
+        return applySweep({ ...a, holdings });
+      });
+      const added = imported.filter((_, i) => mode !== 'update' || targets[i] == null).map(a => ({
         id: ++nextId,
         name: a.name,
         managed: a.managed !== false,
@@ -553,8 +563,11 @@ export function AppProvider({ children }) {
           id: holdingIdCounter++,
         })),
       }));
-      return [...keep, ...added];
+      return [...updated, ...added];
     });
+
+    // Today's holdings under an old date would print a wrong report
+    if (mode === 'update') setAssumptions(prev => ({ ...prev, asOfDate: todayIso() }));
 
     // Tickers nothing here recognizes would count as Other Equity, so look
     // them up exactly as if they had been typed in.
@@ -658,7 +671,7 @@ export function AppProvider({ children }) {
       ...acct,
       holdings: acct.holdings.map(h => {
         const updated = priceMap[h.ticker?.toUpperCase().trim()];
-        return updated ? { ...h, price: updated.price } : h;
+        return updated ? keepFullSell(h, { ...h, price: updated.price }) : h;
       }),
     })));
 

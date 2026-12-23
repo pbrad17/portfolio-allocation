@@ -3,7 +3,7 @@ import { useAppContext } from '../AppContext';
 import { getTradeList } from '../utils/tradeList';
 import { getGainSummary } from '../utils/calculations';
 import { download } from '../utils/download';
-import { formatCurrency, formatDate, formatDateFile, formatPrice, formatQuantity } from '../utils/formatting';
+import { formatCurrency, formatDate, formatPrice, formatQuantity, outputFileName } from '../utils/formatting';
 
 const TH = 'px-3 py-1.5 font-medium text-text-primary/90';
 const DASH = <span className="text-text-primary/30">—</span>;
@@ -108,8 +108,7 @@ export default function TradesPanel() {
 
   const handleExport = async () => {
     const { exportTradesToCsv } = await import('../utils/csv');
-    const client = assumptions.clientName.replace(/\s+/g, '_') || 'Portfolio';
-    download(new Blob([exportTradesToCsv(list)], { type: 'text/csv' }), `${client}_Trades_${formatDateFile(assumptions.asOfDate)}.csv`);
+    download(new Blob([exportTradesToCsv(list)], { type: 'text/csv' }), outputFileName(assumptions.clientName, 'Trade List', 'csv'));
   };
 
   return (

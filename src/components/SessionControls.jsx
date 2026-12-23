@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '../AppContext';
-import { formatCurrency, formatDateFile } from '../utils/formatting';
+import { formatCurrency, outputFileName } from '../utils/formatting';
 import { getTaxStatus } from '../data/accountTax';
 import { getAccountTotal } from '../utils/calculations';
 import { download } from '../utils/download';
+import { NO_SYMBOL } from '../utils/ticker';
 import { sessionProblem } from '../utils/sessionFile';
 import { useUnsavedChanges } from '../utils/useUnsavedChanges';
+import { matchAccounts, mergeHoldings } from '../utils/updateAccounts';
 
 // Header controls: two dropdowns (Export / Import) instead of a growing row
 // of buttons. Holdings import accepts .xlsx AND .csv (routed by extension)
@@ -50,6 +52,23 @@ function MenuItem({ onClick, title, children, disabled }) {
   );
 }
 
+const labelOf = h => (h.ticker && h.ticker !== NO_SYMBOL ? h.ticker : h.securityName);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** What updating `account` from `file` would do, before it is done. */
+function UpdatePreview({ account, file }) {
+  const { holdings, updated, added, removed } = mergeHoldings(account.holdings, file.holdings);
+  const trades = holdings.filter(h => h.proposedChange && h.ticker !== '$$$$').length;
+  return (
+    <div className="mt-1 text-xs text-text-primary/60 space-y-0.5">
+      <div>{formatCurrency(getAccountTotal(account.holdings))} → <span className="text-text-primary">{formatCurrency(getAccountTotal(holdings))}</span> · {updated} updated</div>
+      {added.length > 0 && <div>New: {added.map(labelOf).join(', ')}</div>}
+      {removed.length > 0 && <div className="text-negative">Not in the file, will be removed: {removed.map(labelOf).join(', ')}</div>}
+      {trades > 0 && <div>{plural(trades, 'proposed trade')} kept. If already placed, use Clear Trades on the account.</div>}
+    </div>
+  );
+}
+
 export default function SessionControls() {
   const { assumptions, accounts, customSecurities, resolvedSecurities, loadSession, importAccounts, refreshPrices } = useAppContext();
   const { count: unsavedCount, hasUnsaved, markSaved } = useUnsavedChanges();
@@ -61,9 +80,9 @@ export default function SessionControls() {
   const [pendingImport, setPendingImport] = useState(null);
   // File drag hovering the window → full-screen drop overlay
   const [dragActive, setDragActive] = useState(false);
+  const [dragOver, setDragOver] = useState(null); // account id under a dragged file
   const dragDepth = useRef(0);
 
-  const baseName = () => assumptions.clientName.replace(/\s+/g, '_') || 'Portfolio';
   const closeMenus = () => setOpenMenu(null);
 
   // --- Session JSON ---------------------------------------------------------
@@ -99,7 +118,7 @@ export default function SessionControls() {
       })),
     };
     const json = JSON.stringify(data, null, 2);
-    download(new Blob([json], { type: 'application/json' }), `${baseName()}_Portfolio_${formatDateFile(assumptions.asOfDate)}.json`);
+    download(new Blob([json], { type: 'application/json' }), outputFileName(assumptions.clientName, 'Portfolio Save File', 'json'));
     markSaved();
   };
 
@@ -157,7 +176,7 @@ export default function SessionControls() {
       const buffer = await exportToExcel({ assumptions, accounts });
       download(
         new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-        `${baseName()}_Portfolio_${formatDateFile(assumptions.asOfDate)}.xlsx`
+        outputFileName(assumptions.clientName, 'Portfolio Workbook', 'xlsx')
       );
     } catch (err) {
       alert(`Excel export failed: ${err?.message || err}`);
@@ -203,7 +222,8 @@ export default function SessionControls() {
   // decision. Dropping a folder of custodian exports is one household being
   // assembled, so it gets one Add-vs-Replace answer rather than a modal per
   // file (Replace on file 2 of 3 would silently discard file 1).
-  const importHoldingsFiles = async (files) => {
+  // `dropTarget` is the account a single file was dropped on, if any.
+  const importHoldingsFiles = async (files, dropTarget) => {
     setBusy(true);
     try {
       const merged = { accounts: [], rowCount: 0, warnings: [] };
@@ -218,6 +238,7 @@ export default function SessionControls() {
           continue;
         }
         if (result?.accounts?.length > 0) {
+          if (result.accounts.length === 1) result.accounts[0].source += ` ${file.name}`;
           merged.accounts.push(...result.accounts);
           merged.rowCount += result.rowCount || 0;
           merged.warnings.push(...result.warnings);
@@ -247,7 +268,7 @@ export default function SessionControls() {
         importAccounts(merged.accounts, 'replace');
         setTimeout(() => refreshPrices(), 50);
       } else {
-        setPendingImport({ ...merged, fileName, hasRealAccounts });
+        setPendingImport({ ...merged, fileName, hasRealAccounts, targets: dropTarget && merged.accounts.length === 1 ? [dropTarget] : matchAccounts(merged.accounts, accounts) });
       }
     } catch (err) {
       alert(`Import failed: ${err?.message || err}`);
@@ -264,7 +285,7 @@ export default function SessionControls() {
 
   // --- Drag and drop -------------------------------------------------------
 
-  const handleDroppedFiles = (files) => {
+  const handleDroppedFiles = (files, dropTarget) => {
     if (files.length === 0) return;
     const sessions = files.filter(f => SESSION_FILE_RE.test(f.name));
     const holdings = files.filter(f => HOLDINGS_FILE_RE.test(f.name));
@@ -282,7 +303,7 @@ export default function SessionControls() {
       return;
     }
     if (holdings.length > 0) {
-      importHoldingsFiles(holdings);
+      importHoldingsFiles(holdings, dropTarget);
       return;
     }
     alert('Unsupported file. Drop a .json session or .xlsx / .xlsm / .csv holdings file.');
@@ -304,7 +325,8 @@ export default function SessionControls() {
     };
     // dragenter/dragleave fire for every element crossed, so track depth
     // instead of toggling — otherwise the overlay flickers off mid-drag.
-    const reset = () => { dragDepth.current = 0; setDragActive(false); };
+    const accountAt = e => Number(e.target.closest?.('[data-drop-account]')?.dataset.dropAccount) || null;
+    const reset = () => { dragDepth.current = 0; setDragActive(false); setDragOver(null); };
     const onDragEnter = (e) => {
       if (!isFileDrag(e)) return;
       e.preventDefault();
@@ -316,6 +338,7 @@ export default function SessionControls() {
       // Without preventDefault the browser navigates away to the file
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
+      setDragOver(accountAt(e));
     };
     const onDragLeave = (e) => {
       if (!isFileDrag(e)) return;
@@ -326,7 +349,7 @@ export default function SessionControls() {
       if (!isFileDrag(e)) return;
       e.preventDefault();
       reset();
-      dropHandlerRef.current?.(Array.from(e.dataTransfer.files || []));
+      dropHandlerRef.current?.(Array.from(e.dataTransfer.files || []), accountAt(e));
     };
     window.addEventListener('dragenter', onDragEnter);
     window.addEventListener('dragover', onDragOver);
@@ -342,10 +365,16 @@ export default function SessionControls() {
     };
   }, []);
 
+  const heldAccounts = accounts.filter(a => a.holdings.some(h => h.ticker));
+  const updateCount = pendingImport?.targets.filter(t => t != null).length || 0;
+  const setTarget = (index, id) => setPendingImport(prev => ({
+    ...prev, targets: prev.targets.map((t, i) => (i === index ? id : t)),
+  }));
+
   const resolvePendingImport = (mode) => {
     if (!pendingImport) return;
     if (mode !== 'cancel') {
-      const lost = importAccounts(pendingImport.accounts, mode);
+      const lost = importAccounts(pendingImport.accounts, mode, pendingImport.targets);
       if (lost.length > 0) {
         alert(`These were excluded from the allocation, but the new file does not have them under the same account name: ${lost.join(', ')}. If you still hold them, exclude them again on the Accounts tab.`);
       }
@@ -415,6 +444,25 @@ export default function SessionControls() {
               <span className="mx-2 opacity-40">·</span>
               <span className="text-text-primary font-medium">.xlsx</span> / <span className="text-text-primary font-medium">.csv</span> holdings
             </p>
+            {heldAccounts.length > 0 && (
+              <div className="mt-4 max-w-4xl text-center">
+                <p className="text-sm font-semibold text-text-primary mb-3">Or Drop on an Account to Update It</p>
+                <div className="flex flex-wrap justify-center gap-3">
+                  {heldAccounts.map(a => (
+                    <div
+                      key={a.id}
+                      data-drop-account={a.id}
+                      className={`pointer-events-auto px-4 py-3 rounded-lg border-2 text-sm transition-colors ${dragOver === a.id
+                        ? 'border-accent bg-accent text-title-bg'
+                        : 'border-steel-blue/60 bg-dark-bg text-text-primary'}`}
+                    >
+                      <div className="font-medium">{a.name}</div>
+                      <div className="text-xs opacity-70 tabular-nums">{formatCurrency(getAccountTotal(a.holdings))}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -422,15 +470,38 @@ export default function SessionControls() {
       {/* Add-vs-Replace decision modal */}
       {pendingImport && (
         <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center" onClick={() => resolvePendingImport('cancel')}>
-          <div className="bg-dark-bg border border-border rounded-lg p-6 max-w-md w-full mx-4 shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="bg-dark-bg border border-border rounded-lg p-6 max-w-xl w-full mx-4 max-h-[90vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
             <h3 className="text-accent font-bold mb-2">Import {pendingImport.rowCount} Holding{pendingImport.rowCount === 1 ? '' : 's'}</h3>
             <p className="text-sm text-text-primary/70 mb-3">
               From <span className="text-text-primary">{pendingImport.fileName}</span>:
             </p>
-            <ul className="text-sm mb-4 space-y-0.5 max-h-40 overflow-y-auto">
-              {pendingImport.accounts.map(a => (
-                <li key={a.name} className="text-steel-blue">• {a.name} <span className="text-text-primary/50">({a.holdings.length} · {formatCurrency(getAccountTotal(a.holdings))})</span></li>
-              ))}
+            <ul className="text-sm mb-4 space-y-3 max-h-80 overflow-y-auto">
+              {pendingImport.accounts.map((a, i) => {
+                const target = accounts.find(x => x.id === pendingImport.targets[i]);
+                return (
+                  <li key={i}>
+                    <div className="text-steel-blue">• {a.name} <span className="text-text-primary/50">({a.holdings.length} · {formatCurrency(getAccountTotal(a.holdings))})</span></div>
+                    {pendingImport.hasRealAccounts && (
+                      <div className="ml-3 mt-1">
+                        <select
+                          aria-label={`Account to update from ${a.name}`}
+                          value={target?.id ?? ''}
+                          onChange={e => setTarget(i, e.target.value ? Number(e.target.value) : null)}
+                          className="w-full bg-input-teal/20 border border-border rounded px-2 py-1 text-sm text-text-primary"
+                        >
+                          <option value="" className="bg-dark-bg">Add as a New Account</option>
+                          {accounts.map(x => (
+                            <option key={x.id} value={x.id} className="bg-dark-bg" disabled={pendingImport.targets.some((t, j) => j !== i && t === x.id)}>
+                              Update {x.name}
+                            </option>
+                          ))}
+                        </select>
+                        {target && <UpdatePreview account={target} file={a} />}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
             {pendingImport.warnings.length > 0 && (
               <div className="mb-4 rounded border border-accent/50 bg-accent/10 px-3 py-2 text-sm">
@@ -441,8 +512,9 @@ export default function SessionControls() {
               </div>
             )}
             {pendingImport.hasRealAccounts && <p className="text-xs text-text-primary/50 mb-4">
-              Add keeps the accounts already on the Accounts tab (typical when importing one custodian file at a time).
-              Replace clears them first. Assumptions and custom securities are kept either way; live prices refresh after import.
+              Update brings in new quantities, prices and cost basis, and keeps your names, styles, exclusions and
+              proposed trades. The as-of date moves to today, and accounts not in the file stay as they are.
+              Add leaves every current account alone and adds these as new ones. Replace clears all accounts first.
             </p>}
             <div className="flex gap-2 justify-end">
               <button
@@ -459,10 +531,18 @@ export default function SessionControls() {
               </button>}
               <button
                 onClick={() => resolvePendingImport('add')}
-                className="px-3 py-1.5 text-sm rounded bg-accent/80 border border-accent text-title-bg font-semibold hover:bg-accent transition-colors"
+                className={`px-3 py-1.5 text-sm rounded border transition-colors ${updateCount > 0
+                  ? 'border-steel-blue text-text-primary hover:bg-steel-blue/20'
+                  : 'bg-accent/80 border-accent text-title-bg font-semibold hover:bg-accent'}`}
               >
                 {pendingImport.hasRealAccounts ? 'Add to Existing' : 'Import Anyway'}
               </button>
+              {updateCount > 0 && <button
+                onClick={() => resolvePendingImport('update')}
+                className="px-3 py-1.5 text-sm rounded bg-accent/80 border border-accent text-title-bg font-semibold hover:bg-accent transition-colors"
+              >
+                Update {plural(updateCount, 'Account')}
+              </button>}
             </div>
           </div>
         </div>

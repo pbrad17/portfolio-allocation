@@ -115,6 +115,19 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   'Files' (so row/tab reorder DnD is untouched), an enter/leave depth counter,
   a `pointer-events-none` overlay, and one merged Add-vs-Replace decision for a
   multi-file drop.
+- `src/utils/updateAccounts.js` — the import window's third choice, Update: refreshes
+  accounts from a newer custodian file. The file wins on quantity, price and cost
+  basis; the session wins on names, styles, exclusions, proposed trades, order and
+  account settings. Dropping a file on an account in the drop screen picks it outright;
+  otherwise `matchAccounts` suggests one (name, then number anywhere in the file name or
+  above the holdings, then overlap of holdings), the advisor can change it, and `mergeHoldings` draws the
+  same preview that is then applied. Holdings missing from the file are removed and
+  named first; a row with no quantity (an idea) stays. A managed account kept as one
+  row takes the file's total. The as-of date moves to today. `keepFullSell` makes a
+  Sell All follow the position's value, on live price refreshes too.
+- `outputFileName` (formatting.js) names EVERY file the app saves: "Norman -
+  Portfolio Save File - 12.22.26.json" (advisor's format: last name, what it is,
+  today's date, " - " between).
 - `src/utils/tradeList.js` + `components/TradesPanel.jsx` — Trades tab: every
   proposed change as an order, sells first, with cash after trades, oversell
   and cash-shortfall warnings, and a CSV download. `$$$$` is cash, never an

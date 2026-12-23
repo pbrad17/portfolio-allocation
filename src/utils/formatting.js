@@ -25,10 +25,20 @@ export function formatDate(isoDate) {
   return `${Number(m)}/${Number(d)}/${y}`;
 }
 
-export function formatDateFile(isoDate) {
-  if (!isoDate) return '';
-  const [y, m, d] = isoDate.split('-');
-  return `${Number(m)}-${Number(d)}-${y}`;
+const NOT_A_SURNAME = /[\s,]+(jr|sr|ii|iii|iv|family|household|trust)\.?$/i;
+
+/** "Jay & Angie Norman" is Norman, and so are "The Norman Family" and "Norman, Jay". */
+function surname(clientName) {
+  let name = (clientName || '').trim();
+  while (NOT_A_SURNAME.test(name)) name = name.replace(NOT_A_SURNAME, '');
+  return name.split(',')[0].trim().split(/\s+/).at(-1);
+}
+
+/** Every file the app saves: "Norman - Portfolio Report - 12.22.26.pdf", dated today. */
+export function outputFileName(clientName, label, extension) {
+  const [y, m, d] = todayIso().split('-');
+  const name = [surname(clientName), label, `${Number(m)}.${Number(d)}.${y.slice(2)}`].filter(Boolean).join(' - ');
+  return `${name.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ')}.${extension}`;
 }
 
 // Read a typed or pasted amount: "$5,000", "(5,000)", "5,000-" and "-$5,000"

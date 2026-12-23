@@ -16,7 +16,7 @@ import { getHouseholdPositions, sortPositions } from '../utils/householdPosition
 import { readPositionsView } from '../utils/positionsView';
 import { contentBounds, fitChart } from '../utils/pdfChart';
 import { fitColumns } from '../utils/pdfColumns';
-import { formatCurrency, formatPercent, formatPrice, formatQuantity, formatDate, formatDateFile } from '../utils/formatting';
+import { formatCurrency, formatPercent, formatPrice, formatQuantity, formatDate, outputFileName } from '../utils/formatting';
 import { computeExpenseData, readExpenseCache } from '../utils/expenses';
 import { getTradeList } from '../utils/tradeList';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
@@ -996,7 +996,7 @@ export default function PdfPanel() {
 
   const sections = summarySections(summaryView);
 
-  const fileName = `${(assumptions.clientName || 'Portfolio').replace(/\s+/g, '_')}_Report_${formatDateFile(assumptions.asOfDate)}.pdf`;
+  const fileName = outputFileName(assumptions.clientName, 'Portfolio Report', 'pdf');
 
   const handleGenerate = useCallback(async () => {
     setGenerating(true);

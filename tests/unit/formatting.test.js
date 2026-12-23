@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { formatPrice, formatQuantity, parseAmount, todayIso } from '../../src/utils/formatting';
+import { formatPrice, formatQuantity, outputFileName, parseAmount, todayIso } from '../../src/utils/formatting';
 
 describe('parseAmount', () => {
   it.each([
@@ -33,5 +33,21 @@ describe('todayIso', () => {
     expect(todayIso()).toBe('2026-12-21');
     vi.setSystemTime(new Date(2026, 0, 5, 0, 30));
     expect(todayIso()).toBe('2026-01-05');
+  });
+});
+
+describe('outputFileName', () => {
+  afterEach(() => vi.useRealTimers());
+  it.each([
+    ['Jay & Angie Norman', 'Norman - '], ['The Andrews Family', 'Andrews - '], ['Norman, Jay & Angie', 'Norman - '],
+    ['Robert Smith Jr.', 'Smith - '], ['  ', ''], ['Family', 'Family - '],
+  ])('starts %j with the last name', (client, start) => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 22, 21) });
+    expect(outputFileName(client, 'Portfolio Save File', 'json')).toBe(`${start}Portfolio Save File - 12.22.26.json`);
+  });
+
+  it('does not pad the date, and drops what Windows forbids in a name', () => {
+    vi.useFakeTimers({ now: new Date(2027, 0, 5) });
+    expect(outputFileName('Norman', 'Trust *6561 (130/30)', 'csv')).toBe('Norman - Trust 6561 (130 30) - 1.5.27.csv');
   });
 });

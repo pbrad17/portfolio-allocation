@@ -280,6 +280,9 @@ export function tableToAccounts(rows, defaultAccountName) {
       rowCount += holdings.length;
     }
   }
+  // The lines above the holdings may give the account number. Only used to
+  // suggest which account to update; importAccounts never stores it.
+  if (accounts.length === 1) accounts[0].source = rows.slice(0, headerRowIndex).flat().map(cellToText).join(' ');
   // Rows can all agree and the file still hold money we never saw
   if (reportedTotal && accounts.length === 1 && warnings.length === 0 && !agrees(importedValue, reportedTotal, 0.01)) {
     warnings.push(`${accounts[0].name} came in at ${formatCurrency(importedValue)}, but the file's total is ${formatCurrency(reportedTotal)}.`);

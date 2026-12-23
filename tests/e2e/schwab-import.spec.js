@@ -70,5 +70,5 @@ test('the Trades tab lists proposed changes and downloads them', async ({ page }
   await expect(row).toContainText('$5,000');
   await expect(page.locator('text=Cash After $27,346')).toBeVisible();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('text=Download trade list')]);
-  expect(dl.suggestedFilename()).toMatch(/^Portfolio_Trades_.*\.csv$/);
+  expect(dl.suggestedFilename()).toMatch(/^Trade List - \d+\.\d+\.\d\d\.csv$/);
 });

@@ -49,18 +49,23 @@ export async function enterTicker(page, selector, value) {
 }
 
 /** Synthesize a real file drag/drop - Playwright cannot drag OS files. */
-export async function dropFiles(page, files, { only = 'drop' } = {}) {
-  await page.evaluate(({ files, only }) => {
+export async function dropFiles(page, files, { only = 'drop', onAccount } = {}) {
+  await page.evaluate(async ({ files, only, onAccount }) => {
     const dt = new DataTransfer();
     for (const f of files) {
       dt.items.add(new File([f.content], f.name, { type: f.mime || 'text/plain' }));
     }
-    const fire = t => document.body.dispatchEvent(
+    const fire = (t, on = document.body) => on.dispatchEvent(
       new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true })
     );
     if (only === 'enter') { fire('dragenter'); fire('dragover'); }
-    else { fire('dragenter'); fire('dragover'); fire('drop'); }
-  }, { files, only });
+    else if (onAccount) {
+      fire('dragenter'); fire('dragover');
+      await new Promise(r => setTimeout(r, 200)); // the drop screen lists the accounts
+      const zone = [...document.querySelectorAll('[data-drop-account]')].find(z => z.textContent.includes(onAccount));
+      fire('dragover', zone); fire('drop', zone);
+    } else { fire('dragenter'); fire('dragover'); fire('drop'); }
+  }, { files, only, onAccount });
 }
 
 export const CSV_A = [

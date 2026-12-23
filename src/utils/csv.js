@@ -12,6 +12,7 @@
 import { tableToAccounts } from './importTable';
 import { getMarketValue, getPostValue, getUnrealizedGain } from './calculations';
 import { displayName } from '../data/styleMapping';
+import { outputFileName } from './formatting';
 
 // RFC 4180 parser: quoted fields, escaped quotes, commas/newlines in quotes,
 // CRLF or LF line endings.
@@ -109,19 +110,14 @@ export function buildAccountCsv(account) {
   return lines.join('\r\n') + '\r\n';
 }
 
-function safeFileToken(name) {
-  return (name || 'Account').replace(/[^A-Za-z0-9 &#()-]/g, ' ').trim().replace(/\s+/g, '_');
-}
-
 // One CSV per account: returns [{ fileName, content }] for the caller to
 // download sequentially (Chrome may ask once to allow multiple downloads).
 export function exportAccountsToCsv({ assumptions, accounts }) {
-  const client = safeFileToken(assumptions.clientName || 'Portfolio');
   const files = [];
   for (const acct of accounts) {
     if (!acct.holdings.some(h => h.ticker || h.securityName)) continue;
     files.push({
-      fileName: `${client}_${safeFileToken(acct.name)}.csv`,
+      fileName: outputFileName(assumptions.clientName, acct.name || 'Account', 'csv'),
       content: buildAccountCsv(acct),
     });
   }
