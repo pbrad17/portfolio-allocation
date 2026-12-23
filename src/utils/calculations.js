@@ -15,6 +15,11 @@ export function getPostValue(holding) {
   return getMarketValue(holding) + (holding.proposedChange || 0);
 }
 
+/** Anything but a blank row: a private note or a bond may have no ticker. */
+export function isListed(holding) {
+  return !!(holding.ticker || holding.securityName || getMarketValue(holding) || getPostValue(holding));
+}
+
 export function getAccountTotal(holdings) {
   return holdings.reduce((sum, h) => sum + getPostValue(h), 0);
 }
@@ -355,7 +360,7 @@ const EQUITY_CATEGORIES = new Set([...SUMMARY_SECTIONS.Equities, ...Object.keys(
 const BOXED_CATEGORIES = new Set(['Domestic', 'Foreign']);
 
 /** Could this holding belong on the capitalization page? */
-export const isEquityHolding = h => !!h.style?.startsWith('Custom: ') || EQUITY_CATEGORIES.has(STYLE_TO_CATEGORY[h.style]);
+export const isEquityHolding = h => !STYLE_TO_CATEGORY[h.style] || EQUITY_CATEGORIES.has(STYLE_TO_CATEGORY[h.style]);
 
 function getEquityCoverage(accounts, customSecurities, styledCurrent, styledPost) {
   const buckets = new Map();
@@ -372,10 +377,9 @@ function getEquityCoverage(accounts, customSecurities, styledCurrent, styledPost
       const post = getPostValue(h);
       if (current === 0 && post === 0) continue;
 
-      if (h.style?.startsWith('Custom: ')) {
+      const cs = h.style?.startsWith('Custom: ') && customSecurities?.[h.style.slice(8)];
+      if (cs) {
         // Only the equity slice of a composite counts as missing equity
-        const cs = customSecurities?.[h.style.slice(8)];
-        if (!cs) continue;
         let equityShare = 0;
         for (const [cat, pct] of Object.entries(cs.allocations || {})) {
           if (EQUITY_CATEGORIES.has(cat)) equityShare += pct;
@@ -385,7 +389,9 @@ function getEquityCoverage(accounts, customSecurities, styledCurrent, styledPost
       }
 
       const category = STYLE_TO_CATEGORY[h.style];
-      if (!category || !EQUITY_CATEGORIES.has(category) || BOXED_CATEGORIES.has(category)) continue;
+      // No style, or a deleted custom security: the Summary counts it as Other Equity
+      if (!category) { add('Unclassified', current, post); continue; }
+      if (!EQUITY_CATEGORIES.has(category) || BOXED_CATEGORIES.has(category)) continue;
       add(category, current, post);
     }
   }

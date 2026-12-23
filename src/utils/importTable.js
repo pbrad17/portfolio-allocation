@@ -133,21 +133,27 @@ export function parseDateCell(v) {
   return `${y}-${m}-${day}`;
 }
 
+// Which column holds what, if this row were the header
+function columnsOf(row) {
+  const colMap = {};
+  (row || []).forEach((cell, idx) => {
+    const text = headerText(cell);
+    if (!text) return;
+    for (const [field, synonyms] of Object.entries(HEADER_SYNONYMS)) {
+      if (colMap[field] == null && synonyms.includes(text)) {
+        colMap[field] = idx;
+      }
+    }
+  });
+  return colMap;
+}
+
 // Locate the header row + column map within the first 10 rows.
 // Returns { headerRowIndex, colMap } or null when no ticker column found.
 export function findHeaderRow(rows) {
   const maxScan = Math.min(10, rows.length);
   for (let r = 0; r < maxScan; r++) {
-    const colMap = {};
-    (rows[r] || []).forEach((cell, idx) => {
-      const text = headerText(cell);
-      if (!text) return;
-      for (const [field, synonyms] of Object.entries(HEADER_SYNONYMS)) {
-        if (colMap[field] == null && synonyms.includes(text)) {
-          colMap[field] = idx;
-        }
-      }
-    });
+    const colMap = columnsOf(rows[r]);
     if (colMap.ticker != null) {
       // This app's own exports carry a computed Market Value that goes stale
       // when a quantity is edited in the file, so it cannot check anything.
@@ -159,6 +165,31 @@ export function findHeaderRow(rows) {
   return null;
 }
 
+// An "all accounts" file: each account has a table of its own, under a line
+// holding nothing but the account's name.
+function stackedAccounts(rows, headerRows, defaultAccountName) {
+  const sections = headerRows.map((headerRow, i) => {
+    const previous = Math.max(i > 0 ? headerRows[i - 1] : -1, headerRow - 10); // as far as findHeaderRow looks
+    let r = headerRow - 1;
+    while (r > previous && !(rows[r] || []).some(cell => cellToText(cell).trim())) r--;
+    const cells = r > previous ? rows[r].map(cell => cellToText(cell).trim()).filter(Boolean) : [];
+    const heading = cells.length === 1 && !TOTAL_LABELS.has(cells[0].toLowerCase()) ? cells[0] : null;
+    return { heading, start: i === 0 ? 0 : heading ? r : headerRow };
+  });
+  const merged = { accounts: [], rowCount: 0, warnings: [] };
+  sections.forEach(({ heading, start }, i) => {
+    const name = heading || (i === 0 ? defaultAccountName : `${defaultAccountName} ${i + 1}`);
+    const result = tableToAccounts(rows.slice(start, sections[i + 1]?.start), name);
+    if (i > 0 && !heading && result.accounts.length > 0) {
+      merged.warnings.push(`The file has another table with no account name above it. It came in as its own account, "${name}": check its name and tax treatment.`);
+    }
+    merged.accounts.push(...result.accounts);
+    merged.rowCount += result.rowCount;
+    merged.warnings.push(...result.warnings);
+  });
+  return merged;
+}
+
 // Parse a plain-rows table into accounts of holdings.
 // Returns { accounts: [{ name, managed, holdings }], rowCount, warnings } —
 // accounts have NO ids; AppContext.importAccounts assigns them on insert.
@@ -168,6 +199,18 @@ export function tableToAccounts(rows, defaultAccountName) {
   const header = findHeaderRow(rows);
   if (!header) return null;
   const { headerRowIndex, colMap, ownExport } = header;
+
+  const repeats = rows.flatMap((row, r) => {
+    const cols = r > headerRowIndex ? columnsOf(row) : {};
+    return cols.ticker != null && Object.keys(cols).length > 1 ? [r] : [];
+  });
+  if (repeats.length > 0) {
+    // With an account column every row already says where it belongs
+    if (colMap.accountName == null && colMap.accountNumber == null) {
+      return stackedAccounts(rows, [headerRowIndex, ...repeats], defaultAccountName);
+    }
+    rows = rows.filter((_, r) => !repeats.includes(r));
+  }
 
   // Custodian preambles often name the account better than the file name
   // does — e.g. Schwab: "Positions for account Individual ...789 as of ..."
@@ -181,7 +224,7 @@ export function tableToAccounts(rows, defaultAccountName) {
   }
   if (accountFromPreamble) defaultAccountName = accountFromPreamble;
 
-  const groups = new Map(); // account name -> holdings[]
+  const groups = new Map(); // account number, or name without one -> { name, number, holdings }
   const warnings = [];
   let importedValue = 0;
   const accountTotal = preambleAmount(rows, headerRowIndex, /^total account value$/i);
@@ -246,14 +289,14 @@ export function tableToAccounts(rows, defaultAccountName) {
       proposedChange: parseNumberCell(get('proposedChange')),
     };
 
-    // Account grouping: prefer Account Name over Account Number (Fidelity
+    // Account grouping: by Account Number when there is one, since two accounts
+    // can share a name. Shown by Account Name where there is one (Fidelity
     // carries both); fall back to the sheet/file-derived default.
-    const acctName =
-      (colMap.accountName != null && cellToText(get('accountName')).trim()) ||
-      (colMap.accountNumber != null && cellToText(get('accountNumber')).trim()) ||
-      defaultAccountName;
-    if (!groups.has(acctName)) groups.set(acctName, []);
-    groups.get(acctName).push(holding);
+    const number = cellToText(get('accountNumber')).trim();
+    const acctName = cellToText(get('accountName')).trim() || number || defaultAccountName;
+    const key = number || acctName;
+    if (!groups.has(key)) groups.set(key, { name: acctName, number, holdings: [] });
+    groups.get(key).holdings.push(holding);
   }
 
   // Add the cash only if that brings the rows closer to the account's total:
@@ -263,22 +306,23 @@ export function tableToAccounts(rows, defaultAccountName) {
     if (groups.size > 1) {
       warnings.push(`Cash of ${formatCurrency(cashTotal)} was not imported: the file does not say which account holds it.`);
     } else {
-      const [acctName = defaultAccountName] = groups.keys();
-      groups.set(acctName, [{
+      if (groups.size === 0) groups.set(defaultAccountName, { name: defaultAccountName, number: '', holdings: [] });
+      const [only] = groups.values();
+      only.holdings.unshift({
         ticker: '$$$$', securityName: 'Cash', style: 'Cash', quantity: cashTotal, price: 1,
         costBasis: 0, acquiredDate: '', proposedChange: 0,
-      }, ...(groups.get(acctName) || [])]);
+      });
       importedValue += cashTotal;
     }
   }
 
   const accounts = [];
   let rowCount = 0;
-  for (const [acctName, holdings] of groups) {
-    if (holdings.length > 0) {
-      accounts.push({ name: acctName, managed: true, holdings });
-      rowCount += holdings.length;
-    }
+  const names = [...groups.values()].map(g => g.name);
+  for (const { name, number, holdings } of groups.values()) {
+    const repeated = names.filter(n => n === name).length > 1;
+    accounts.push({ name: repeated && number ? `${name} ...${number.replace(/[^a-z\d]/gi, '').slice(-4)}` : name, managed: true, holdings });
+    rowCount += holdings.length;
   }
   // The lines above the holdings may give the account number. Only used to
   // suggest which account to update; importAccounts never stores it.

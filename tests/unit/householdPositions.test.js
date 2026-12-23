@@ -234,6 +234,20 @@ describe('getHouseholdPositions — cash', () => {
     expect(cashValue).toBe(8000);
   });
 
+  // The Summary's Cash row includes money market funds, so this has to as well
+  it('counts everything styled Cash, and a money market fund can still be the largest holding', () => {
+    const { cashValue, largest } = getHouseholdPositions([
+      acct('A', [
+        h({ ticker: '$$$$', style: 'Cash', quantity: 1, price: 5000 }),
+        h({ id: 2, ticker: 'SWVXX', style: 'Cash', quantity: 90000, price: 1, proposedChange: -1000 }),
+        h({ id: 3, ticker: 'VTI', quantity: 1, price: 300 }),
+      ]),
+    ]);
+    expect(cashValue).toBe(94000);
+    // Too much idle cash is something the advisor wants to see (2026-12-23)
+    expect(largest.ticker).toBe('SWVXX');
+  });
+
   it('excludes cash from the largest-position headline', () => {
     const { largest } = getHouseholdPositions([
       acct('A', [

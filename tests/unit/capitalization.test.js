@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getCapitalizationData } from '../../src/utils/calculations.js';
+import { getCapitalizationData, isEquityHolding } from '../../src/utils/calculations.js';
 import { TARGET_PROFILES } from '../../src/data/targetProfiles.js';
 
 const h = (style, value, over = {}) => ({
@@ -79,11 +79,18 @@ describe('capitalization coverage', () => {
     expect(coverage.totalEquityPost).toBeCloseTo(10000, 6);
   });
 
-  it('ignores a custom style with no matching definition', () => {
+  // The Summary counts these as Other Equity, so this page has to own up to them
+  it('counts holdings with no style, or a deleted custom security, as not covered', () => {
     const { coverage } = getCapitalizationData(
-      acct([h('Domestic Large Blend', 1000), h('Custom: GHOST', 5000)]), profile, {}
+      acct([h('Domestic Large Blend', 1000), h('Custom: GHOST', 5000), h('', 700), h('Not A Style', 300)]), profile, {}
     );
-    expect(coverage.complete).toBe(true);
+    expect(coverage.complete).toBe(false);
+    expect(coverage.excluded).toEqual([{ category: 'Unclassified', current: 6000, post: 6000 }]);
+    expect(coverage.totalEquityPost).toBe(7000);
+  });
+
+  it('lists a set-aside holding with no style', () => {
+    expect(['', 'Custom: GHOST', 'Real Estate', 'Cash'].map(style => isEquityHolding({ style }))).toEqual([true, true, true, false]);
   });
 
   it('measures post-trade values', () => {

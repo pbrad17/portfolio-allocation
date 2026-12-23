@@ -30,6 +30,8 @@ import { NO_SYMBOL, isManagedAccount } from './ticker';
 // analytics.js.
 const CASH_TICKER_RE = /^\$+$/;
 export const isCashTicker = t => CASH_TICKER_RE.test(t || '');
+// Cash as the Summary counts it: money market funds too, by their style
+const countsAsCash = (pos, lot) => pos.isCash || lot.style === 'Cash';
 
 const CUSTOM_PREFIX = 'Custom: ';
 
@@ -275,7 +277,7 @@ export function getHouseholdPositions(accounts, options = {}) {
     securityCount: positions.length,
     multiAccountCount: positions.filter(p => p.accountCount > 1).length,
     conflictCount: positions.filter(p => p.hasConflict).length,
-    cashValue: positions.filter(p => p.isCash).reduce((s, p) => s + p.postValue, 0),
+    cashValue: positions.flatMap(p => p.lots.filter(l => countsAsCash(p, l))).reduce((s, l) => s + l.postValue, 0),
     largest: positions.find(p => !p.isCash && !p.isManagedAccount) || null,
     // Disclosure: a page that models only part of the portfolio has to say so.
     // Both blocks are zero on clean data, and the UI stays silent then.

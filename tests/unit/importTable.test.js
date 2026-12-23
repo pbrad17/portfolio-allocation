@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { importFromCsv, buildAccountCsv } from '../../src/utils/csv';
 import { exportToExcel, importFromExcel } from '../../src/utils/excel';
+import { tableToAccounts } from '../../src/utils/importTable';
 import { getMarketValue } from '../../src/utils/calculations';
 
 const load = (...lines) => importFromCsv(lines.join('\n'), 'Test.csv');
@@ -244,5 +245,66 @@ describe('International styles in our own exports', () => {
     expect((await importFromExcel(buffer)).accounts[0].holdings[0].style).toBe('Foreign Small Value');
     const old = buildAccountCsv(accounts[0]).replace('International', 'Foreign');
     expect(importFromCsv(old, 'x.csv').accounts[0].holdings[0].style).toBe('Foreign Small Value');
+  });
+});
+
+describe('two accounts with the same name', () => {
+  const HEAD = 'Account Number,Account Name,Symbol,Quantity,Price,Current Value';
+
+  it('keeps them apart by account number and shows only the last four digits', () => {
+    const { accounts } = load(HEAD, 'Z11112222,Individual,VTI,10,300,3000', 'Z33334444,Individual,VTI,5,300,1500', 'Z11112222,Individual,VOO,1,500,500');
+    expect(accounts.map(a => a.name)).toEqual(['Individual ...2222', 'Individual ...4444']);
+    expect(accounts.map(a => a.holdings.map(h => h.quantity))).toEqual([[10, 1], [5]]);
+  });
+
+  it('reads a number the custodian already masked', () => {
+    const { accounts } = load(HEAD, '...789,Individual,VTI,10,300,3000', 'XXXX-4321,Individual,VTI,5,300,1500');
+    expect(accounts.map(a => a.name)).toEqual(['Individual ...789', 'Individual ...4321']);
+  });
+
+  it('leaves a name used once alone', () => {
+    const { accounts } = load(HEAD, 'Z11112222,Individual,VTI,10,300,3000', 'Z33334444,Roth IRA,VTI,5,300,1500');
+    expect(accounts.map(a => a.name)).toEqual(['Individual', 'Roth IRA']);
+  });
+});
+
+describe('several accounts stacked in one file', () => {
+  const HEAD = 'Symbol,Description,Quantity,Price,Market Value';
+  const TITLE = '"Positions for All-Accounts as of 10:00 AM ET, 2026/12/23"';
+
+  it('starts a new account at each repeated header, named by the line above it', () => {
+    const { accounts, rowCount, warnings } = load(TITLE,
+      'Individual ...123', HEAD, 'VTI,Vanguard Total,10,300,3000', 'Account Total,,,,3000',
+      'Roth IRA ...456', HEAD, 'VOO,Vanguard 500,2,500,1000', 'Cash & Cash Investments,--,--,--,50', 'Account Total,,,,1050');
+    expect(accounts.map(a => a.name)).toEqual(['Individual ...123', 'Roth IRA ...456']);
+    expect(accounts.map(a => a.holdings.map(h => h.ticker))).toEqual([['VTI'], ['VOO', '$$$$']]);
+    expect(rowCount).toBe(3);
+    expect(warnings).toEqual([]);
+  });
+
+  it('checks each account against its own total', () => {
+    const { warnings } = load(TITLE,
+      'Individual ...123', HEAD, 'VTI,Vanguard Total,10,300,3000', 'Account Total,,,,9000',
+      'Roth IRA ...456', HEAD, 'VOO,Vanguard 500,2,500,1000', 'Account Total,,,,1000');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('Individual ...123 came in at $3,000');
+  });
+
+  it('says so when a table has no account name above it', () => {
+    const { accounts, warnings } = load(HEAD, 'VTI,Vanguard Total,10,300,3000', HEAD, 'VOO,Vanguard 500,2,500,1000');
+    expect(accounts.map(a => a.name)).toEqual(['Test', 'Test 2']);
+    expect(warnings.join()).toContain('Test 2');
+  });
+
+  it('does not break on a wide gap above a table', () => {
+    const cells = line => line.split(',');
+    const { accounts } = tableToAccounts([cells(HEAD), cells('VTI,Vanguard Total,10,300,3000'), ['Roth IRA'], ...Array(12).fill([]), cells(HEAD), cells('VOO,Vanguard 500,2,500,1000')], 'Test');
+    expect(accounts.map(a => a.holdings[0].ticker)).toEqual(['VTI', 'VOO']);
+  });
+
+  it('groups by the Account column, not by header, when there is one', () => {
+    const csv = (name, ticker) => buildAccountCsv({ name, holdings: [{ ticker, securityName: '', style: '', quantity: 1, price: 10 }] });
+    const { accounts } = importFromCsv(csv('A', 'VTI') + csv('B', 'VOO') + csv('A', 'VEA'), 'All.csv');
+    expect(accounts.map(a => [a.name, a.holdings.map(h => h.ticker)])).toEqual([['A', ['VTI', 'VEA']], ['B', ['VOO']]]);
   });
 });

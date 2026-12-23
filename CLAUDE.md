@@ -86,7 +86,9 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   show. Grouped by ticker, falling back to security name so a no-symbol bond
   still consolidates; a row with neither is counted in the household total and
   DISCLOSED, never dropped. Keeps cash (household cash is a headline number)
-  but never calls cash the largest holding. Per-position tax-location split
+  but never calls the `$$$$` row the largest holding; a money market fund CAN be, since
+  too much idle cash is worth seeing (advisor, 2026-12-23). Its cash figure counts everything styled
+  Cash (money market funds too), as the Summary does; `isCash` still means the `$$$$` row only. Per-position tax-location split
   from `taxStatus`, expandable per-account lots, and conflict flags where one
   security is styled / priced / named differently in different accounts — a
   style conflict means the Summary is splitting it across sleeves. Cash is
@@ -118,7 +120,10 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   the rows closer to Total Account Value), and any money that was skipped or
   disagrees comes back in `warnings`, which SessionControls shows BEFORE the
   import lands. This app's own exports are exempt (their Market Value is
-  computed). `importAccounts` runs `classifyImported` (sessionLookup.js) so a
+  computed). Accounts are told apart by account NUMBER when the file has one; a repeated name then
+  gets the last four digits ("Individual ...2222"). A file that repeats its header row starts a new account at
+  each one, named by the single-cell line above it (unless it has an account column); a table with no
+  such line comes in as its own account with a warning. `importAccounts` runs `classifyImported` (sessionLookup.js) so a
   fresh export keeps corrected names/styles, then looks up unknown tickers.
   `csv.js` (no exceljs in its graph — keep it that way; its
   chunk is 1.7kB vs excel's 940kB) and `excel.js` build on it. Both are
@@ -152,7 +157,8 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   taxable-gain line appear only when the Sell G/L column switch is on.
 - `src/utils/priceStatus.js` — which held tickers have a live price (drives the
   price bar, which claims a date only when all of them do) and `isUsdQuote`:
-  a quote in another currency is NEVER used as dollars (status `foreign`).
+  a quote in another currency is NEVER used as dollars (status `foreign`). When the prices are newer than
+  the as-of date, the bar offers Update the As of Date to Today; the date never moves by itself.
 - `src/utils/sessionFile.js` — `sessionProblem` checks a whole session file
   BEFORE anything loads; `loadSession` starts from blank, never from the
   previous client's values.
@@ -168,7 +174,8 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   toggles, so its gain column is off by default too. It
   opens with the tab's headline figures and follows the tab's sort (never its
   filters, so the total always ties out). The chart is trimmed of its empty
-  margins (`utils/pdfChart.js`) and sized to the space left on page 1. Hard-won layout
+  margins (`utils/pdfChart.js`) and sized to the space left on page 1. Account pages list every holding
+  `isListed` accepts (a ticker, a name or a value), so each page adds up to its total. Hard-won layout
   rules: rows are `wrap={false}`; left cells get `cellGutter` padding;
   securities font auto-sizes by column count (`holdingsFontSize`); the
   summary pie is measured-and-scaled to stay on page 1; gain columns are
@@ -236,7 +243,8 @@ adds it last) and "Clear Trades" (this account only; confirms, then becomes
 - A page that models only part of the portfolio must SAY SO. The
   Capitalization page covers the Domestic/Foreign style box only; its
   `coverage` block names and prices the equity it excludes (Emerging Markets,
-  Real Estate, Other Equity, composites) on both the tab and the PDF.
+  Real Estate, Other Equity, composites, and anything with no style or a deleted custom security,
+  as Unclassified) on both the tab and the PDF.
 - REITs (Yahoo industry starting "REIT") are **Real Estate**, never a style box
   (`correctStyle` in sessionLookup.js enforces it on session load and import, by
   TICKER_DB or the word REIT in the name, because old files store the old style);

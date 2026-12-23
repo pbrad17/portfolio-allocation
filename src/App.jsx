@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { AppProvider, useAppContext } from './AppContext';
-import { formatDate } from './utils/formatting';
+import { formatDate, todayIso } from './utils/formatting';
 import { getPriceStatus } from './utils/priceStatus';
 import AssumptionsPanel from './components/AssumptionsPanel';
 import SecuritiesPanel from './components/SecuritiesPanel';
@@ -66,7 +66,7 @@ function priceMessage({ held, unpriced, date }) {
 }
 
 function AppContent() {
-  const { activeTab, setActiveTab, assumptions, accounts, quoteStatus, priceLoading, refreshPrices } = useAppContext();
+  const { activeTab, setActiveTab, assumptions, setAssumptions, accounts, quoteStatus, priceLoading, refreshPrices } = useAppContext();
   const prices = useMemo(() => getPriceStatus(accounts, quoteStatus), [accounts, quoteStatus]);
   const pricesConfirmed = prices.held > 0 && prices.unpriced.length === 0;
 
@@ -158,6 +158,17 @@ function AppContent() {
           </svg>
           {priceLoading ? 'Refreshing...' : 'Refresh Prices'}
         </button>
+        {!priceLoading && prices.date > assumptions.asOfDate && (
+          <>
+            <span className="text-accent">Prices are newer than the As of Date ({formatDate(assumptions.asOfDate)}).</span>
+            <button
+              onClick={() => setAssumptions(prev => ({ ...prev, asOfDate: todayIso() }))}
+              className="px-2 py-0.5 rounded border border-accent/40 text-accent hover:bg-accent/10 transition-colors"
+            >
+              Update the As of Date to Today
+            </button>
+          </>
+        )}
       </div>
 
       {/* Content — keyed so each tab fades in rather than snapping */}

@@ -10,7 +10,7 @@ import {
   CAP_TARGET_NOTE,
   getSummaryData, getSectionTotal, getCapitalizationData, getClassificationGaps,
   getExcluded, isEquityHolding,
-  getAccountTotal, getMarketValue, getPostValue,
+  getAccountTotal, getMarketValue, getPostValue, isListed,
   hasKnownBasis, getUnrealizedGain, getRealizedGain, getGainSummary,
 } from '../utils/calculations';
 import { getHouseholdPositions, sortPositions } from '../utils/householdPositions';
@@ -524,7 +524,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     const gainColsOn = includeColumns.costBasis || includeColumns.unrealized || includeColumns.realized;
     const valGetters = {
       ticker: (h) => h.ticker,
-      security: (h) => h.securityName,
+      security: (h) => h.securityName || (h.ticker ? '' : 'Unnamed Holding'),
       style: (h) => displayName(h.style),
       qty: (h) => h.quantity ? h.quantity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00',
       price: (h) => h.price ? '$' + h.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '$0.00',
@@ -564,9 +564,9 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     ];
     // One set of widths for every account page
     const { columns: visCols, fontSize } = fitColumns(shownCols, orderedAccounts.flatMap(a => a.holdings
-      .filter(h => h.ticker)
+      .filter(isListed)
       .map(h => cellTexts(shownCols, valGetters, h, getAccountTotal(a.holdings), isSheltered(a)))), { fontSize: fs });
-    return orderedAccounts.filter(a => a.holdings.some(h => h.ticker)).map(acct => {
+    return orderedAccounts.filter(a => a.holdings.some(isListed)).map(acct => {
       const acctTotal = getAccountTotal(acct.holdings);
       const unmanaged = acct.managed === false;
       const sheltered = isSheltered(acct);
@@ -606,7 +606,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
               <Text key={col.key} style={[s.th, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align, col.gap)]}>{col.label}</Text>
             ))}
           </View>
-          {acct.holdings.filter(h => h.ticker).map((h, i) => (
+          {acct.holdings.filter(isListed).map((h, i) => (
             // wrap={false}: a holding row is an unbreakable unit — multi-line
             // security names previously split across page boundaries
             <View key={h.id || i} style={[s.row, i % 2 === 0 ? s.rowEven : s.rowAlt]} wrap={false}>
