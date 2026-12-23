@@ -5,7 +5,7 @@ import {
 import html2canvas from 'html2canvas';
 import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
-import { SUMMARY_SECTIONS } from '../data/styleMapping';
+import { displayName, summarySections } from '../data/styleMapping';
 import {
   getSummaryData, getSectionTotal, getCapitalizationData, getClassificationGaps,
   getAccountTotal, getMarketValue, getPostValue,
@@ -184,7 +184,7 @@ function getVisibleCapCols(includeCapColumns) {
   return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
 
-function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty }) {
+function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, summaryView, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty }) {
   const c = PALETTES[theme] || PALETTES.light;
   const s = stylesCache[theme] || stylesCache.light;
   // Sub-rows (e.g. Municipal Bonds under Investment Grade) are already
@@ -220,7 +220,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
   // Rollup child rows (Municipal / Short Duration Bonds) carry null target
   // fields — they count toward the Investment Grade target instead
   const sumValGetters = {
-    category: (row) => row.category,
+    category: (row) => row.label,
     portfolioDollar: (row) => formatCurrency(row.portfolioDollar),
     portfolioPct: (row) => formatPercent(row.portfolioPct),
     overallDollar: (row) => formatCurrency(row.overallDollar),
@@ -237,7 +237,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
       <View key={row.category} style={[s.row, idx % 2 === 0 ? s.rowEven : s.rowAlt]} wrap={false}>
         {sumCols.map(col => (
           <Text key={col.key} style={[s.cell, { width: col.width, textAlign: col.align }, cellGutter(col.align), subStyle, col.key === 'category' && row.subRow ? { paddingLeft: 14 } : {}, col.key === 'difference' && diffC ? { color: diffC } : {}]}>
-            {col.key === 'category' && row.subRow ? `incl. ${row.category}` : sumValGetters[col.key](row)}
+            {col.key === 'category' && row.subRow ? `incl. ${row.label}` : sumValGetters[col.key](row)}
           </Text>
         ))}
       </View>
@@ -343,20 +343,19 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     // Size the chart to the space left under the table so it stays on page
     // one instead of being pushed to its own page when many asset classes
     // are in use. Estimates use the same pt sizes as the styles above.
-    const renderedRowCount = sections.reduce(
-      (n, sec) => n + summaryRows.filter(r => sec.categories.includes(r.category) && (r.portfolioDollar || r.overallDollar || r.targetPct)).length,
-      0
-    );
+    const renderedRows = summaryRows.filter(r => r.portfolioDollar || r.overallDollar || r.targetPct);
     const hasRollupRows = summaryRows.some(r => r.rollsInto && (r.portfolioDollar || r.overallDollar));
     const PAGE_USABLE = 732;         // LETTER 792pt minus 30pt padding top+bottom
     const HEADER_H = 73;             // title block + margin
     const TABLE_HEADER_H = 16.5;
     const SECTION_H = 49.2;          // section title + section total row
     const ROW_H = 14.9;
+    // Model-view names of 28+ characters wrap to a second line
+    const WRAPPED_H = renderedRows.filter(r => r.label.length >= 28).length * 9;
     const GRAND_TOTAL_H = 18;
     const ROLLUP_NOTE_H = hasRollupRows ? 14 : 0;
     const GAP_NOTES_H = classificationGaps.length * 22; // room for two lines each
-    const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRowCount * ROW_H + GRAND_TOTAL_H + ROLLUP_NOTE_H + GAP_NOTES_H;
+    const estUsed = HEADER_H + TABLE_HEADER_H + sections.length * SECTION_H + renderedRows.length * ROW_H + WRAPPED_H + GRAND_TOTAL_H + ROLLUP_NOTE_H + GAP_NOTES_H;
     const available = PAGE_USABLE - estUsed - 24; // chart margins + safety
     const FULL_W = 352, FULL_H = 300, MIN_H = 160;
     const chartH = Math.round(Math.max(MIN_H, Math.min(FULL_H, available)));
@@ -390,7 +389,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
 
         {hasRollupRows && (
           <Text style={{ fontSize: 6.5, color: c.steelBlue, marginTop: 4, paddingHorizontal: 4 }}>
-            The Investment Grade row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
+            The {displayName('Investment Grade', summaryView)} row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
           </Text>
         )}
 
@@ -411,7 +410,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
           <Text style={s.subtitle}>{assumptions.clientName} | {formatDate(assumptions.asOfDate)}</Text>
         </View>
         {renderCapSection('Domestic Equity', capData.domestic)}
-        {renderCapSection('Foreign Equity', capData.foreign)}
+        {renderCapSection('International Equity', capData.foreign)}
         {renderCapSection('Combined Equity', capData.combined)}
         {/* Percentages here are shares of style-boxed equity. If any equity
             has no style box (Emerging Markets, Real Estate, composites), the
@@ -422,9 +421,9 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
             ? `Percentages are shares of style-boxed equity — ${formatCurrency(capData.coverage.styledPost)} of ` +
               `${formatCurrency(capData.coverage.totalEquityPost)} (${formatPercent(capData.coverage.coveragePct)}). ` +
               `Excluded, having no size / value-growth style box: ` +
-              capData.coverage.excluded.map(e => `${e.category} ${formatCurrency(e.post)}`).join(', ') +
+              capData.coverage.excluded.map(e => `${displayName(e.category, summaryView)} ${formatCurrency(e.post)}`).join(', ') +
               `. These appear on the Summary page.`
-            : 'Percentages are shares of style-boxed equity (the Domestic and Foreign size / value-growth grid).'}
+            : 'Percentages are shares of style-boxed equity (the Domestic and International size / value-growth grid).'}
         </Text>
       </Page>
     );
@@ -437,7 +436,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     const valGetters = {
       ticker: (h) => h.ticker,
       security: (h) => h.securityName,
-      style: (h) => h.style,
+      style: (h) => displayName(h.style),
       qty: (h) => h.quantity ? h.quantity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00',
       price: (h) => h.price ? '$' + h.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '$0.00',
       mktValue: (h) => formatCurrency(getMarketValue(h)),
@@ -673,7 +672,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
 }
 
 export default function PdfPanel() {
-  const { accounts, assumptions, theme, showZeroRows, customSecurities } = useAppContext();
+  const { accounts, assumptions, theme, showZeroRows, customSecurities, summaryView } = useAppContext();
   const targetProfile = TARGET_PROFILES[assumptions.targetProfile] || {};
   const [generating, setGenerating] = useState(false);
 
@@ -743,8 +742,8 @@ export default function PdfPanel() {
   const anySelected = Object.values(includeSections).some(Boolean);
 
   const { rows: summaryRows, total: summaryTotal, overallTotal } = useMemo(
-    () => getSummaryData(accounts, targetProfile, customSecurities),
-    [accounts, targetProfile, customSecurities]
+    () => getSummaryData(accounts, targetProfile, customSecurities, summaryView),
+    [accounts, targetProfile, customSecurities, summaryView]
   );
 
   const classificationGaps = useMemo(
@@ -758,11 +757,7 @@ export default function PdfPanel() {
     [accounts, targetProfile, customSecurities]
   );
 
-  const sections = [
-    { name: 'Equities', categories: SUMMARY_SECTIONS.Equities },
-    { name: 'Fixed Income', categories: SUMMARY_SECTIONS['Fixed Income'] },
-    { name: 'Alternatives', categories: SUMMARY_SECTIONS.Alternatives },
-  ];
+  const sections = summarySections(summaryView);
 
   const fileName = `${(assumptions.clientName || 'Portfolio').replace(/\s+/g, '_')}_Report_${formatDateFile(assumptions.asOfDate)}.pdf`;
 
@@ -793,6 +788,7 @@ export default function PdfPanel() {
           overallTotal={overallTotal}
           classificationGaps={classificationGaps}
           sections={sections}
+          summaryView={summaryView}
           capData={capData}
           accounts={accounts}
           chartImage={includeSections.summary ? chartImage : null}
@@ -821,7 +817,7 @@ export default function PdfPanel() {
       alert(`PDF report failed: ${e?.message || e}`);
     }
     setGenerating(false);
-  }, [accounts, assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, theme, fileName, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder]);
+  }, [summaryView, accounts, assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, capData, theme, fileName, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder]);
 
   return (
     <div>
@@ -842,8 +838,8 @@ export default function PdfPanel() {
           <p className="text-sm text-steel-blue mb-3">Select sections to include in the report:</p>
           <div className="space-y-2">
             {[
-              { key: 'summary', label: 'Summary', desc: 'Household rollup table + pie chart' },
-              { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (Domestic / Foreign / Combined) — managed accounts' },
+              { key: 'summary', label: 'Summary', desc: `Household rollup table + pie chart (${summaryView === 'model' ? 'Model' : 'Standard'} view, set on the Summary tab)` },
+              { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (Domestic / International / Combined) — managed accounts' },
               { key: 'securities', label: 'Securities', desc: 'Per-account holdings detail' },
               { key: 'expenses', label: 'Expenses', desc: 'Fund expense ratios and estimated annual costs', hint: expenseCacheEmptyUi ? '(fetch expense ratios on the Expenses tab first)' : null },
             ].map(({ key, label, desc, hint }) => (

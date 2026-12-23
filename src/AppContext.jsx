@@ -92,6 +92,8 @@ export function AppProvider({ children }) {
   });
   const [activeTab, setActiveTab] = useState('assumptions');
   const [showZeroRows, setShowZeroRows] = useState(false);
+  // 'standard' | 'model' (value as its own asset class) - see summarySections
+  const [summaryView, setSummaryView] = useState(() => localStorage.getItem('bp-summary-view') || 'standard');
   const [theme, setTheme] = useState(() => localStorage.getItem('bp-theme') || 'light');
   const [priceLoading, setPriceLoading] = useState(false);
   // Per-ticker live-quote freshness: { TICKER: { status, price?, date?, currency? } }.
@@ -109,6 +111,10 @@ export function AppProvider({ children }) {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('bp-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('bp-summary-view', summaryView);
+  }, [summaryView]);
 
   useEffect(() => {
     try {
@@ -731,6 +737,7 @@ export function AppProvider({ children }) {
     isDismissed, addDismissal,
     activeTab, setActiveTab,
     showZeroRows, setShowZeroRows,
+    summaryView, setSummaryView,
     theme, toggleTheme,
     addAccount, removeAccount, renameAccount, moveAccount, reorderAccount,
     setAccountTaxStatus,

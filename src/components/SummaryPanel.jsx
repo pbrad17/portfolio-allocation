@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
-import { SUMMARY_SECTIONS } from '../data/styleMapping';
+import { displayName, summarySections } from '../data/styleMapping';
 import { getSummaryData, getSectionTotal, getGainSummary, getClassificationGaps } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
 import PieChartWidget from './PieChartWidget';
@@ -31,18 +31,18 @@ function DiffCell({ value }) {
   return <td className={`px-3 py-1.5 text-right text-sm ${color}`}>{formatPercent(value)}</td>;
 }
 
-function SummaryRow({ row, bgClass, cols }) {
+function SummaryRow({ row, bgClass, cols, view }) {
   return (
     <tr className={bgClass}>
       {row.subRow ? (
         <td
           className="px-3 py-1.5 text-sm pl-8 text-text-primary/60 italic"
-          title={`Included in the ${row.rollsInto} row above — shown for visibility, not double-counted`}
+          title={`Included in the ${displayName(row.rollsInto, view)} row above — shown for visibility, not double-counted`}
         >
-          incl. {row.category}
+          incl. {row.label}
         </td>
       ) : (
-        <td className="px-3 py-1.5 text-sm">{row.category}</td>
+        <td className="px-3 py-1.5 text-sm">{row.label}</td>
       )}
       {cols.map(col =>
         col.key === 'difference' ? (
@@ -71,7 +71,7 @@ function TotalRow({ label, data, cols, borderClass = 'border-t-2 border-accent' 
 }
 
 export default function SummaryPanel() {
-  const { accounts, assumptions, showZeroRows, setShowZeroRows, customSecurities } = useAppContext();
+  const { accounts, assumptions, showZeroRows, setShowZeroRows, summaryView, setSummaryView, customSecurities } = useAppContext();
   const targetProfile = TARGET_PROFILES[assumptions.targetProfile] || {};
 
   const [colState, setColState] = useState(() => loadColumnState(STORAGE_KEY, DEFAULT_ORDER, { withOrder: true }));
@@ -108,19 +108,15 @@ export default function SummaryPanel() {
   ];
 
   const { rows, total, overallTotal } = useMemo(
-    () => getSummaryData(accounts, targetProfile, customSecurities),
-    [accounts, targetProfile, customSecurities]
+    () => getSummaryData(accounts, targetProfile, customSecurities, summaryView),
+    [accounts, targetProfile, customSecurities, summaryView]
   );
 
   const displayRows = showZeroRows
     ? rows
     : rows.filter(r => r.portfolioDollar !== 0 || r.overallDollar !== 0 || r.targetPct !== 0);
 
-  const sections = [
-    { name: 'Equities', categories: SUMMARY_SECTIONS.Equities },
-    { name: 'Fixed Income', categories: SUMMARY_SECTIONS['Fixed Income'] },
-    { name: 'Alternatives', categories: SUMMARY_SECTIONS.Alternatives },
-  ];
+  const sections = summarySections(summaryView);
 
   // Sub-rows are already inside their parent's combined figures — grand
   // totals sum main rows only to avoid double-counting
@@ -145,6 +141,26 @@ export default function SummaryPanel() {
             {' | '}
             Overall: <span className="text-text-primary font-semibold">{formatCurrency(overallTotal)}</span>
           </span>
+          <div className="flex rounded border border-border overflow-hidden" role="group" aria-label="Summary view">
+            {[
+              { key: 'standard', label: 'Standard', hint: 'Value is counted inside Domestic and International' },
+              { key: 'model', label: 'Model', hint: 'Matches the allocation model grid: U.S. and International Value are their own asset classes' },
+            ].map(({ key, label, hint }) => (
+              <button
+                key={key}
+                onClick={() => setSummaryView(key)}
+                aria-pressed={summaryView === key}
+                title={hint}
+                className={`px-3 py-1 text-xs transition-colors ${
+                  summaryView === key
+                    ? 'bg-steel-blue/30 text-accent font-semibold'
+                    : 'bg-dark-bg text-text-primary/60 hover:text-text-primary hover:bg-alt-bg'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <label className="flex items-center gap-2 text-sm text-text-primary/60">
             <input
               type="checkbox"
@@ -173,7 +189,7 @@ export default function SummaryPanel() {
               <tr className="bg-header-bg">
                 <th className="px-3 py-2 text-xs font-medium text-text-primary/90 text-left">Category</th>
                 {visibleCols.map(col => (
-                  <th key={col.key} className="px-3 py-2 text-xs font-medium text-text-primary/90 text-right">{col.label}</th>
+                  <th key={col.key} className="px-3 py-2 text-xs font-medium text-text-primary/90 text-right whitespace-nowrap">{col.label}</th>
                 ))}
               </tr>
             </thead>
@@ -189,7 +205,7 @@ export default function SummaryPanel() {
                       </td>
                     </tr>
                     {sectionRows.map((r, i) => (
-                      <SummaryRow key={r.category} row={r} cols={visibleCols} bgClass={i % 2 === 0 ? 'bg-dark-bg' : 'bg-alt-bg'} />
+                      <SummaryRow key={r.category} row={r} view={summaryView} cols={visibleCols} bgClass={i % 2 === 0 ? 'bg-dark-bg' : 'bg-alt-bg'} />
                     ))}
                     <TotalRow label={`${section.name} Total`} data={sectionTotal} cols={visibleCols} borderClass="border-t border-steel-blue" />
                   </tbody>
@@ -202,7 +218,7 @@ export default function SummaryPanel() {
 
           {rows.some(r => r.rollsInto && (r.portfolioDollar !== 0 || r.overallDollar !== 0)) && (
             <p className="mt-2 text-xs text-steel-blue/70">
-              The Investment Grade row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
+              The {displayName('Investment Grade', summaryView)} row includes Municipal Bonds; the indented "incl." row breaks out the municipal portion and is not double-counted in totals.
             </p>
           )}
 

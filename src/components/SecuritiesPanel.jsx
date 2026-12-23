@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useAppContext } from '../AppContext';
 import { TICKER_DB } from '../data/tickerDb';
-import { STYLE_OPTIONS, STYLE_TO_CATEGORY } from '../data/styleMapping';
+import { STYLE_OPTIONS, displayName, sleeveOf } from '../data/styleMapping';
 import {
   getMarketValue, getPostValue, getAccountTotal,
   getUnrealizedGain, getRealizedGain, getGainSummary, hasKnownBasis, isLongTerm,
@@ -187,7 +187,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
   const handleSaveCustom = () => {
     const category = isCustomStyle
       ? Object.keys(csEntry?.allocations || {})[0] || 'Other Equity'
-      : STYLE_TO_CATEGORY[holding.style] || 'Other Equity';
+      : sleeveOf(holding.style) || 'Other Equity';
     if (!customSecurities[ticker]) {
       addCustomSecurity(ticker);
     }
@@ -386,7 +386,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
         >
           <option value="">Select style...</option>
           {STYLE_OPTIONS.map(s => (
-            <option key={s.style} value={s.style} className="bg-dark-bg">{s.style}</option>
+            <option key={s.style} value={s.style} className="bg-dark-bg">{displayName(s.style)}</option>
           ))}
           {Object.keys(customSecurities).length > 0 && (
             <optgroup label="Custom Securities">

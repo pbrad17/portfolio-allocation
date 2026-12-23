@@ -96,7 +96,7 @@ function DriftBar({ drift, band }) {
 }
 
 export default function AnalysisPanel() {
-  const { accounts, assumptions, customSecurities } = useAppContext();
+  const { accounts, assumptions, customSecurities, summaryView } = useAppContext();
   const [bands, setBands] = useState(readBands);
   const [yieldCache, setYieldCache] = useState(readYieldCache);
   const [fetchingYields, setFetchingYields] = useState(false);
@@ -115,8 +115,8 @@ export default function AnalysisPanel() {
     [assumptions.targetProfile]
   );
   const { rows: summaryRows } = useMemo(
-    () => getSummaryData(accounts, targetProfile, customSecurities),
-    [accounts, targetProfile, customSecurities]
+    () => getSummaryData(accounts, targetProfile, customSecurities, summaryView),
+    [accounts, targetProfile, customSecurities, summaryView]
   );
 
   const yieldByTicker = useMemo(() => {
@@ -214,7 +214,7 @@ export default function AnalysisPanel() {
             : driftSummary.inTolerance
               ? `All ${driftSummary.total} sleeves are within tolerance — no rebalancing indicated.`
               : `${driftSummary.breachedCount} of ${driftSummary.total} sleeves outside tolerance` +
-                (driftSummary.worst ? ` — widest is ${driftSummary.worst.category} at ${formatPercent(driftSummary.worst.drift)}` : '')
+                (driftSummary.worst ? ` — widest is ${driftSummary.worst.label} at ${formatPercent(driftSummary.worst.drift)}` : '')
         }
         tone={driftSummary.total === 0 ? 'default' : driftSummary.inTolerance ? 'good' : 'alert'}
         actions={
@@ -243,7 +243,7 @@ export default function AnalysisPanel() {
               {drift.map(d => (
                 <tr key={d.category} className={`border-b border-border-light ${d.breached ? 'bg-alt-bg/40' : ''}`}>
                   <td className="px-2 py-1.5">
-                    {d.category}
+                    {d.label}
                     {d.includesRollup && (
                       <span className="text-xs text-steel-blue/70" title={`Includes ${d.includesRollup.join(', ')}`}> +incl.</span>
                     )}

@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { displayName, summarySections } from '../../src/data/styleMapping';
+import { labelLines } from '../../src/utils/pieGeometry';
 import {
   TAU, normalizeAngle, buildSlices, frontArcSegments, sideWalls,
   sliceTopPath, sideWallPath, ellipsePoint,
@@ -215,4 +217,22 @@ describe('path builders', () => {
     ['a zero-width segment', 1, 1],
     ['a reversed segment', 2, 1],
   ])('returns null for %s', (_l, a, b) => expect(sideWallPath(0, 0, 10, 5, 8, a, b)).toBeNull());
+});
+
+describe('labelLines', () => {
+  it('leaves every standard-view name on one line', () => {
+    for (const { categories } of summarySections('standard')) {
+      for (const c of categories) expect(labelLines(displayName(c))).toHaveLength(1);
+    }
+  });
+
+  it('splits long model names so neither line can reach the edge of the chart', () => {
+    expect(labelLines('Selectively Hedged Global Income')).toEqual(['Selectively Hedged', 'Global Income']);
+    expect(labelLines('International All Cap Value')).toEqual(['International', 'All Cap Value']);
+    for (const { categories } of summarySections('model')) {
+      for (const c of categories) {
+        for (const line of labelLines(displayName(c, 'model'))) expect(line.length).toBeLessThanOrEqual(20);
+      }
+    }
+  });
 });

@@ -1,4 +1,7 @@
-import { STYLE_TO_CATEGORY, SUMMARY_SECTIONS, TARGET_ROLLUP } from '../data/styleMapping';
+import {
+  STYLE_TO_CATEGORY, SUMMARY_SECTIONS, TARGET_ROLLUP, VALUE_SLEEVES,
+  displayName, sleeveOf, summarySections,
+} from '../data/styleMapping';
 import { isSheltered } from '../data/accountTax';
 import { formatCurrency, formatPercent } from './formatting';
 
@@ -150,9 +153,14 @@ export function getPortfolioTotal(accounts) {
   return accounts.reduce((sum, acct) => sum + getAccountTotal(acct.holdings), 0);
 }
 
-// Sum post values by category for a set of accounts
-function getCategoryTotals(accounts, customSecurities) {
+// Sum post values by category for a set of accounts. The value sleeves stand
+// alone only in the model view; otherwise they fold into Domestic / Foreign.
+function getCategoryTotals(accounts, customSecurities, view) {
   const categoryTotals = {};
+  const add = (category, value) => {
+    const cat = view === 'model' ? category : VALUE_SLEEVES[category] || category;
+    categoryTotals[cat] = (categoryTotals[cat] || 0) + value;
+  };
   for (const acct of accounts) {
     for (const h of acct.holdings) {
       const postVal = getPostValue(h);
@@ -161,14 +169,13 @@ function getCategoryTotals(accounts, customSecurities) {
         const cs = customSecurities[csTicker];
         if (cs) {
           for (const [cat, pct] of Object.entries(cs.allocations)) {
-            categoryTotals[cat] = (categoryTotals[cat] || 0) + postVal * pct;
+            add(cat, postVal * pct);
           }
         } else {
-          categoryTotals['Other Equity'] = (categoryTotals['Other Equity'] || 0) + postVal;
+          add('Other Equity', postVal);
         }
       } else {
-        const category = STYLE_TO_CATEGORY[h.style] || 'Other Equity';
-        categoryTotals[category] = (categoryTotals[category] || 0) + postVal;
+        add(sleeveOf(h.style) || 'Other Equity', postVal);
       }
     }
   }
@@ -209,20 +216,16 @@ export function getClassificationGaps(accounts, customSecurities = {}) {
 // Portfolio columns / targets / reallocation are computed on the managed
 // basis (accounts where managed !== false); Overall columns include every
 // account. `total` keeps its old meaning (managed total) for compatibility.
-export function getSummaryData(accounts, targetProfile, customSecurities = {}) {
+export function getSummaryData(accounts, targetProfile, customSecurities = {}, view = 'standard') {
   const managedAccounts = accounts.filter(a => a.managed !== false);
   const total = getPortfolioTotal(managedAccounts);
   const overallTotal = getPortfolioTotal(accounts);
 
-  const categoryTotals = getCategoryTotals(managedAccounts, customSecurities);
-  const overallCategoryTotals = getCategoryTotals(accounts, customSecurities);
+  const categoryTotals = getCategoryTotals(managedAccounts, customSecurities, view);
+  const overallCategoryTotals = getCategoryTotals(accounts, customSecurities, view);
 
   const rows = [];
-  const allCategories = [
-    ...SUMMARY_SECTIONS.Equities,
-    ...SUMMARY_SECTIONS['Fixed Income'],
-    ...SUMMARY_SECTIONS.Alternatives,
-  ];
+  const allCategories = summarySections(view).flatMap(s => s.categories);
 
   for (const cat of allCategories) {
     const portfolioDollar = categoryTotals[cat] || 0;
@@ -241,6 +244,7 @@ export function getSummaryData(accounts, targetProfile, customSecurities = {}) {
     if (TARGET_ROLLUP[cat]) {
       rows.push({
         category: cat,
+        label: displayName(cat, view),
         subRow: true,
         portfolioDollar,
         portfolioPct,
@@ -262,12 +266,16 @@ export function getSummaryData(accounts, targetProfile, customSecurities = {}) {
     const combinedOverallDollar = overallDollar + children.reduce((s, child) => s + (overallCategoryTotals[child] || 0), 0);
     const combinedOverallPct = overallTotal > 0 ? combinedOverallDollar / overallTotal : 0;
 
-    const targetPct = targetProfile[cat] || 0;
+    // Domestic / Foreign targets include their value sleeve, so take it back
+    // out where that sleeve has a row of its own
+    const valueTarget = view === 'model' ? targetProfile[`${cat} Value`] || 0 : 0;
+    const targetPct = (targetProfile[cat] || 0) - valueTarget;
     const reallocation = total > 0 ? (targetPct - combinedPct) * total : 0;
     const difference = combinedPct - targetPct;
 
     rows.push({
       category: cat,
+      label: displayName(cat, view),
       // Display values: combined when this category has rollup children
       portfolioDollar: children.length > 0 ? combinedDollar : portfolioDollar,
       portfolioPct: children.length > 0 ? combinedPct : portfolioPct,
@@ -316,7 +324,7 @@ export function getSectionTotal(rows, categories) {
 // simply absent from the page while the total row still read "Total ... 100%",
 // which implies a coverage the page does not have. This quantifies the gap so
 // both the tab and the PDF can state it.
-const EQUITY_CATEGORIES = new Set(SUMMARY_SECTIONS.Equities);
+const EQUITY_CATEGORIES = new Set([...SUMMARY_SECTIONS.Equities, ...Object.keys(VALUE_SLEEVES)]);
 const BOXED_CATEGORIES = new Set(['Domestic', 'Foreign']);
 
 function getEquityCoverage(accounts, customSecurities, styledCurrent, styledPost) {

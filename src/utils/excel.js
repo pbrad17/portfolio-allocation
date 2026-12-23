@@ -15,6 +15,7 @@
 import ExcelJS from 'exceljs';
 import { tableToAccounts } from './importTable';
 import { getMarketValue, getPostValue, getUnrealizedGain } from './calculations';
+import { displayName } from '../data/styleMapping';
 
 // ---------------------------------------------------------------------------
 // Export
@@ -106,7 +107,7 @@ export async function exportToExcel({ assumptions, accounts }) {
       const row = ws.addRow({
         ticker: h.ticker || '',
         securityName: h.securityName || '',
-        style: h.style || '',
+        style: displayName(h.style),
         quantity: h.quantity || 0,
         price: h.price || 0,
         marketValue: getMarketValue(h),

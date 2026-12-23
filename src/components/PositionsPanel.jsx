@@ -3,6 +3,7 @@ import { useAppContext } from '../AppContext';
 import {
   getHouseholdPositions, filterPositions, sortPositions,
 } from '../utils/householdPositions';
+import { displayName } from '../data/styleMapping';
 import { formatCurrency, formatPercent, formatQuantity, formatPrice, formatDate } from '../utils/formatting';
 
 // The Securities tab unmounts on every tab change, which is what made the PDF
@@ -115,7 +116,7 @@ function SortHeader({ label, sortKey, align = 'left', title, view, onSort }) {
 }
 
 export default function PositionsPanel() {
-  const { accounts, assumptions } = useAppContext();
+  const { accounts, assumptions, summaryView } = useAppContext();
   const [view, setView] = useState(readView);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(() => new Set());
@@ -127,8 +128,8 @@ export default function PositionsPanel() {
   }, [view]);
 
   const data = useMemo(
-    () => getHouseholdPositions(accounts, { asOf: assumptions.asOfDate }),
-    [accounts, assumptions.asOfDate]
+    () => getHouseholdPositions(accounts, { asOf: assumptions.asOfDate, view: summaryView }),
+    [accounts, assumptions.asOfDate, summaryView]
   );
 
   const rows = useMemo(() => {
@@ -297,7 +298,7 @@ export default function PositionsPanel() {
                     {p.styleConflict && (
                       <ConflictChip
                         label="style"
-                        title={`Styled differently in different accounts (${p.styleConflict.join(' / ')}) — the Summary is splitting this security across sleeves until they agree`}
+                        title={`Styled differently in different accounts (${p.styleConflict.map(s => displayName(s)).join(' / ')}) — the Summary is splitting this security across sleeves until they agree`}
                       />
                     )}
                     {p.priceConflict && (

@@ -94,6 +94,16 @@ export function sideWalls(slices) {
   return walls.sort((a, b) => b.depthKey - a.depthKey);
 }
 
+/** A slice's name as one line, or two when it is too long to fit beside the pie. */
+export function labelLines(name) {
+  if (name.length <= 20) return [name];
+  const spaces = [...name.matchAll(/ /g)].map(m => m.index);
+  if (spaces.length === 0) return [name];
+  const offCenter = i => Math.abs(i - name.length / 2);
+  const at = spaces.reduce((best, i) => (offCenter(i) < offCenter(best) ? i : best));
+  return [name.slice(0, at), name.slice(at + 1)];
+}
+
 /** Wedge on the top face. */
 export function sliceTopPath(cx, cy, rx, ry, startAngle, endAngle) {
   const sweep = endAngle - startAngle;

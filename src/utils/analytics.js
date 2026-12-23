@@ -54,6 +54,7 @@ export function getDriftAnalysis(rows, bands = DEFAULT_BANDS, portfolioTotal = 0
       const breached = Math.abs(drift) > band;
       return {
         category: row.category,
+        label: row.label,
         actualPct,
         targetPct,
         drift,

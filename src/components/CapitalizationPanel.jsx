@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { TARGET_PROFILES } from '../data/targetProfiles';
+import { displayName } from '../data/styleMapping';
 import { getCapitalizationData } from '../utils/calculations';
 import { formatCurrency, formatPercent } from '../utils/formatting';
 import ColumnsPopover, { loadColumnState, saveColumnState } from './ColumnsPopover';
@@ -141,7 +142,7 @@ function CapTable({ title, section, showZeroRows, columns }) {
 }
 
 export default function CapitalizationPanel() {
-  const { accounts, assumptions, showZeroRows, setShowZeroRows, customSecurities } = useAppContext();
+  const { accounts, assumptions, showZeroRows, setShowZeroRows, customSecurities, summaryView } = useAppContext();
   const targetProfile = TARGET_PROFILES[assumptions.targetProfile] || {};
   const [scope, setScope] = useState('managed');
 
@@ -216,14 +217,14 @@ export default function CapitalizationPanel() {
 
       <p className="text-xs text-text-primary/50 -mt-2 mb-4">
         Percentages on this page are shares of <span className="text-text-primary/80">style-boxed equity</span> —
-        the Domestic and Foreign size / value-growth grid — not of the whole portfolio.
+        the Domestic and International size / value-growth grid — not of the whole portfolio.
       </p>
 
       <CapTable title="Domestic Equity" section={domestic} showZeroRows={showZeroRows} columns={visibleColumns} />
-      <CapTable title="Foreign Equity" section={foreign} showZeroRows={showZeroRows} columns={visibleColumns} />
+      <CapTable title="International Equity" section={foreign} showZeroRows={showZeroRows} columns={visibleColumns} />
       <CapTable title="Combined Equity" section={combined} showZeroRows={showZeroRows} columns={visibleColumns} />
 
-      <CoverageNote coverage={coverage} />
+      <CoverageNote coverage={coverage} view={summaryView} />
     </div>
   );
 }
@@ -231,7 +232,7 @@ export default function CapitalizationPanel() {
 // The page models only the Domestic/Foreign style box. Anything else that is
 // equity has to be named and quantified, or the 100% total silently overstates
 // what the reader is looking at.
-function CoverageNote({ coverage }) {
+function CoverageNote({ coverage, view }) {
   if (!coverage) return null;
   if (coverage.complete) {
     return (
@@ -250,7 +251,7 @@ function CoverageNote({ coverage }) {
       <ul className="mt-1 space-y-0.5">
         {coverage.excluded.map(e => (
           <li key={e.category} className="text-text-primary/60">
-            <span className="text-steel-blue">{e.category}</span>
+            <span className="text-steel-blue">{displayName(e.category, view)}</span>
             {' — '}{formatCurrency(e.post)}
             {coverage.totalEquityPost > 0 && (
               <span className="text-text-primary/40"> ({formatPercent(e.post / coverage.totalEquityPost)} of equity)</span>

@@ -22,7 +22,7 @@
 
 import { getMarketValue, getPostValue, getUnrealizedGain, hasKnownBasis } from './calculations';
 import { getTaxStatus, taxStatusLabel, isSheltered } from '../data/accountTax';
-import { STYLE_TO_CATEGORY } from '../data/styleMapping';
+import { displayName, sleeveOf, VALUE_SLEEVES } from '../data/styleMapping';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './nameSimilarity';
 import { NO_SYMBOL } from './ticker';
 
@@ -61,10 +61,11 @@ function identify(holding) {
  * is a data gap the advisor can fix, so the page names it and the result
  * carries an `unclassified` block that says how the Summary is counting it.
  */
-function categoryOf(style) {
+function categoryOf(style, view) {
   if (!style) return 'Unclassified';
   if (style.startsWith(CUSTOM_PREFIX)) return 'Custom security';
-  return STYLE_TO_CATEGORY[style] || 'Other Equity';
+  const sleeve = sleeveOf(style) || 'Other Equity';
+  return displayName(view === 'model' ? sleeve : VALUE_SLEEVES[sleeve] || sleeve, view);
 }
 
 /** Distinct non-empty values, in first-seen order. */
@@ -237,7 +238,7 @@ export function getHouseholdPositions(accounts, options = {}) {
       ...pos,
       name: names[0] || '',
       style,
-      category: categoryOf(style),
+      category: categoryOf(style, options.view),
       styleConflict,
       nameConflict,
       priceConflict,

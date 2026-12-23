@@ -15,6 +15,7 @@
 import { TICKER_DB } from '../data/tickerDb';
 import { formatCurrency } from './formatting';
 import { canonicalTicker } from './ticker';
+import { canonicalStyle } from '../data/styleMapping';
 
 // Header synonyms, matched case-insensitively after trimming.
 // NOTE: 'average cost basis' is deliberately ABSENT — it is per-share
@@ -211,7 +212,7 @@ export function tableToAccounts(rows, defaultAccountName) {
       continue;
     }
 
-    let style = cellToText(get('style')).trim();
+    let style = canonicalStyle(cellToText(get('style')).trim());
     let securityName = name;
     const dbEntry = TICKER_DB[rawTicker];
     if (dbEntry) {

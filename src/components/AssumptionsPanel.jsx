@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { PROFILE_OPTIONS } from '../data/targetProfiles';
-import { SUMMARY_SECTIONS } from '../data/styleMapping';
+import { SUMMARY_SECTIONS, displayName } from '../data/styleMapping';
 import { getAccountTotal, getMarketValue } from '../utils/calculations';
 import { isSheltered } from '../data/accountTax';
 import { formatCurrency } from '../utils/formatting';
 
 const ALLOC_GROUPS = [
-  { label: 'Equities', categories: SUMMARY_SECTIONS.Equities },
+  { label: 'Equities', categories: SUMMARY_SECTIONS.Equities.flatMap(c => (c === 'Domestic' || c === 'Foreign' ? [c, `${c} Value`] : [c])) },
   { label: 'Fixed Income', categories: SUMMARY_SECTIONS['Fixed Income'] },
   { label: 'Alternatives', categories: SUMMARY_SECTIONS.Alternatives },
 ];
@@ -57,7 +57,7 @@ function HouseholdSnapshot() {
 }
 
 export default function AssumptionsPanel() {
-  const { assumptions, setAssumptions, customSecurities, addCustomSecurity, updateCustomSecurity, removeCustomSecurity } = useAppContext();
+  const { assumptions, setAssumptions, customSecurities, addCustomSecurity, updateCustomSecurity, removeCustomSecurity, summaryView } = useAppContext();
   const [csExpanded, setCsExpanded] = useState(false);
   const [newTicker, setNewTicker] = useState('');
 
@@ -210,7 +210,7 @@ export default function AssumptionsPanel() {
                         <div className="space-y-1">
                           {group.categories.map(cat => (
                             <div key={cat} className="flex items-center gap-2">
-                              <label className="text-xs text-text-primary/70 flex-1 truncate" title={cat}>{cat}</label>
+                              <label className="text-xs text-text-primary/70 flex-1 truncate" title={displayName(cat, summaryView)}>{displayName(cat, summaryView)}</label>
                               <div className="flex items-center">
                                 <input
                                   type="number"

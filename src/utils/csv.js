@@ -11,6 +11,7 @@
 
 import { tableToAccounts } from './importTable';
 import { getMarketValue, getPostValue, getUnrealizedGain } from './calculations';
+import { displayName } from '../data/styleMapping';
 
 // RFC 4180 parser: quoted fields, escaped quotes, commas/newlines in quotes,
 // CRLF or LF line endings.
@@ -94,7 +95,7 @@ export function buildAccountCsv(account) {
       csvField(account.name),
       csvField(h.ticker || ''),
       csvField(h.securityName || ''),
-      csvField(h.style || ''),
+      csvField(displayName(h.style)),
       num(h.quantity || 0),
       num(h.price || 0),
       num(getMarketValue(h)),

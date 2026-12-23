@@ -186,6 +186,19 @@ changes box sizes, which is what keeps the PDF out of scope.
   as `BRK.B`. `NO NUMBER` is Schwab's symbol for EVERY third-party-reported
   private investment: match those by name, default Other Alternatives, no quote.
 - EM domicile: Morningstar framework + advisor override (HK/Macau = EM).
+- Summary views (`summaryView`: 'standard' | 'model', UI preference in
+  `bp-summary-view`): the model view uses the Hemington grid's rows, order and
+  names, with U.S. and International Value as their OWN asset classes (not
+  sub-rows). EVERY Domestic / Foreign holding with a Value style counts there
+  (advisor decision 2026-12-22), single stocks included. One switch drives the
+  Summary, pie, PDF, rebalancing check, Positions sleeves and custom-security
+  field names, through `summarySections` / `displayName` / `sleeveOf` in
+  `styleMapping.js`. In `targetProfiles.js` the `Domestic Value` /
+  `Foreign Value` targets are PART OF Domestic / Foreign, never on top of them;
+  in a custom security's allocations they are separate shares.
+- The app says "International"; the STORED style and category stay "Foreign"
+  (saved sessions and caches depend on it). Show styles through `displayName`,
+  read our own exports back through `canonicalStyle`.
 - Session JSON is v1.5 (v1.5 added per-account taxStatus); keep `loadSession` backward-compatible.
 
 ## Client-data constraint (BINDING)

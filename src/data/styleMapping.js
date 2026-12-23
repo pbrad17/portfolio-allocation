@@ -64,6 +64,54 @@ export const TARGET_ROLLUP = {
   // dedicated target (see targetProfiles.js), so it no longer rolls into IG.
 };
 
+// Summary views. 'standard' keeps value inside Domestic / Foreign; 'model' uses
+// the rows, order and names of the firm's Hemington grid, where value is its
+// own asset class. Categories outside that grid follow it with their usual names.
+export const VALUE_SLEEVES = { 'Domestic Value': 'Domestic', 'Foreign Value': 'Foreign' };
+
+const MODEL_SECTIONS = {
+  Equities: ["Domestic", "Domestic Value", "Real Estate", "Foreign", "Foreign Value", "Emerging Markets", "Other Equity"],
+  "Fixed Income": ["Investment Grade", "Municipal Bonds", "TIPS", "Foreign Bonds", "Short Duration Bonds", "Cash", "High Yield", "Multisector Bonds", "Other Fixed Income"],
+  Alternatives: SUMMARY_SECTIONS.Alternatives,
+};
+
+const MODEL_NAMES = {
+  'Domestic': 'U.S. All Cap',
+  'Domestic Value': 'U.S. All Cap Value',
+  'Real Estate': 'Real Estate Investment Trust',
+  'Foreign': 'International All Cap',
+  'Foreign Value': 'International All Cap Value',
+  'Emerging Markets': "Intn'l. Emerging Markets",
+  'Investment Grade': 'Global Intermediate Bonds',
+  'TIPS': 'Inflation Protected Securities',
+  'Foreign Bonds': 'Selectively Hedged Global Income',
+  'Short Duration Bonds': 'U.S. Short-term Bond',
+};
+
+export function summarySections(view) {
+  return Object.entries(view === 'model' ? MODEL_SECTIONS : SUMMARY_SECTIONS)
+    .map(([name, categories]) => ({ name, categories }));
+}
+
+// What the advisor reads for a stored style or category. The stored word stays
+// "Foreign" (saved sessions and cached lookups use it); the screen, PDF and
+// spreadsheet exports say "International".
+export function displayName(name, view) {
+  return (view === 'model' && MODEL_NAMES[name]) || (name || '').replace(/^Foreign\b/, 'International');
+}
+
+// The stored style behind a displayed one, for re-importing our own exports.
+export function canonicalStyle(name) {
+  return STYLE_OPTIONS.find(s => displayName(s.style) === name)?.style ?? name;
+}
+
+// A style's category with the value sleeve kept apart; undefined if unmapped.
+export function sleeveOf(style) {
+  const category = STYLE_TO_CATEGORY[style];
+  const value = `${category} Value`;
+  return VALUE_SLEEVES[value] && style.endsWith(' Value') ? value : category;
+}
+
 const FOREIGN_EQUITY_STYLES = new Set(
   STYLE_OPTIONS.filter(s => s.category === 'Foreign').map(s => s.style)
 );

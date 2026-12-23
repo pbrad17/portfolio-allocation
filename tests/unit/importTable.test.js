@@ -217,3 +217,26 @@ describe('Schwab Advisor Center totals block above the header', () => {
     expect(result.warnings.join()).toMatch(/cash.*not imported/i);
   });
 });
+
+describe('International styles in our own exports', () => {
+  const accounts = [{
+    id: 1, name: 'Round Trip', managed: true, holdings: [{
+      ticker: 'ZZINT', securityName: 'Some Fund', style: 'Foreign Small Value', quantity: 10, price: 5,
+      costBasis: 0, acquiredDate: '', proposedChange: 0,
+    }],
+  }];
+
+  it('says International in the CSV and reads it back as the stored style', () => {
+    const csv = buildAccountCsv(accounts[0]);
+    expect(csv).toContain('International Small Value');
+    expect(csv).not.toContain('Foreign');
+    expect(importFromCsv(csv, 'x.csv').accounts[0].holdings[0].style).toBe('Foreign Small Value');
+  });
+
+  it('does the same through Excel, and still reads an older export', async () => {
+    const buffer = await exportToExcel({ assumptions: {}, accounts });
+    expect((await importFromExcel(buffer)).accounts[0].holdings[0].style).toBe('Foreign Small Value');
+    const old = buildAccountCsv(accounts[0]).replace('International', 'Foreign');
+    expect(importFromCsv(old, 'x.csv').accounts[0].holdings[0].style).toBe('Foreign Small Value');
+  });
+});

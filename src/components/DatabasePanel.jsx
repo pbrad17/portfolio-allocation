@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useAppContext } from '../AppContext';
 import { TICKER_DB } from '../data/tickerDb';
-import { regionBucket } from '../data/styleMapping';
+import { regionBucket, displayName } from '../data/styleMapping';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from '../utils/nameSimilarity';
 
 const BATCH_SIZE = 15;
@@ -277,9 +277,9 @@ export default function DatabasePanel() {
                     <tr key={issue.key} className="border-b border-border-light hover:bg-alt-bg/50">
                       <td className="px-3 py-1.5 font-semibold">{issue.ticker}</td>
                       <td className="px-3 py-1.5 capitalize text-steel-blue">{issue.field}</td>
-                      <td className="px-3 py-1.5 text-text-primary/80">{issue.current}</td>
+                      <td className="px-3 py-1.5 text-text-primary/80">{displayName(issue.current)}</td>
                       <td className="px-3 py-1.5">
-                        <div>{issue.live}</div>
+                        <div>{displayName(issue.live)}</div>
                         {evidence && (
                           <div className="text-xs text-steel-blue/70">{evidence}</div>
                         )}
@@ -347,7 +347,7 @@ export default function DatabasePanel() {
                 <tr key={ticker} className="border-b border-border-light hover:bg-alt-bg/50">
                   <td className="px-3 py-1.5 font-semibold">{ticker}</td>
                   <td className="px-3 py-1.5 text-text-primary/80">{entry.name}</td>
-                  <td className="px-3 py-1.5 text-text-primary/80">{entry.style}</td>
+                  <td className="px-3 py-1.5 text-text-primary/80">{displayName(entry.style)}</td>
                   <td className="px-3 py-1.5 text-right">
                     <button
                       onClick={() => removeResolved(ticker)}
