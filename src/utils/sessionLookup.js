@@ -12,6 +12,7 @@
 // must never be copied from another lot.
 
 import { TICKER_DB } from '../data/tickerDb';
+import { regionBucket } from '../data/styleMapping';
 import { properName } from './properName';
 import { NO_SYMBOL } from './ticker';
 
@@ -53,6 +54,17 @@ export function findSessionHolding(accounts, ticker, excludeHoldingId, securityN
 }
 
 /**
+ * A REIT is Real Estate, never a stock style. Files saved before the app knew
+ * that still carry the old style, so it is put right as they load.
+ */
+export function correctStyle(holding) {
+  const stockStyle = ['Domestic', 'Foreign'].includes(regionBucket(holding.style));
+  const isReit = TICKER_DB[holding.ticker?.toUpperCase().trim()]?.style === 'Real Estate'
+    || /(?<!\b(ex|non)[ -])\bREIT\b/i.test(holding.securityName || '');
+  return stockStyle && isReit ? { ...holding, style: 'Real Estate' } : holding;
+}
+
+/**
  * Give an imported row the same treatment as a typed ticker: custom security,
  * then a row already in the session, then an accepted override, then an
  * earlier lookup. A custodian file knows none of these, so without this a
@@ -61,7 +73,8 @@ export function findSessionHolding(accounts, ticker, excludeHoldingId, securityN
  * A style that differs from the static database came from the file itself
  * (this app's own export) and is kept. Only name and style ever change.
  */
-export function classifyImported(holding, { accounts, customSecurities, resolvedSecurities }) {
+export function classifyImported(row, { accounts, customSecurities, resolvedSecurities }) {
+  const holding = correctStyle(row);
   const t = holding.ticker?.toUpperCase().trim();
   if (!t || (holding.style && holding.style !== TICKER_DB[t]?.style)) return holding;
 
@@ -73,9 +86,9 @@ export function classifyImported(holding, { accounts, customSecurities, resolved
     || (resolved && (resolved.override || !TICKER_DB[t])
       ? { securityName: resolved.name, style: resolved.style } : null);
   if (!match) return t === NO_SYMBOL ? { ...holding, style: 'Other Alternatives' } : holding;
-  return {
+  return correctStyle({
     ...holding,
     securityName: properName(match.securityName, t) || holding.securityName,
     style: match.style || holding.style,
-  };
+  });
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classifyImported } from '../../src/utils/sessionLookup';
+import { classifyImported, correctStyle } from '../../src/utils/sessionLookup';
 import { TICKER_DB } from '../../src/data/tickerDb';
 
 const row = (over = {}) => ({ ticker: 'VTI', securityName: 'VANGUARD TOTAL STK', style: TICKER_DB.VTI.style, quantity: 10, price: 300, costBasis: 2000, ...over });
@@ -56,5 +56,24 @@ describe('Schwab "NO NUMBER" private investments', () => {
 
   it('still keeps the style given to the same one', () => {
     expect(imported('Fund One LLC').style).toBe('Hedge Funds');
+  });
+});
+
+describe('a REIT saved or exported as an ordinary stock', () => {
+  const reit = (over = {}) => row({ ticker: 'VICI', securityName: 'VICI Pptys Inc REIT', style: 'Domestic Large Value', ...over });
+
+  it('goes to Real Estate, by the built-in list or by name', () => {
+    expect(correctStyle(reit({ securityName: 'Vici' })).style).toBe('Real Estate');
+    expect(correctStyle(reit({ ticker: 'ZZZZ' })).style).toBe('Real Estate');
+    expect(correctStyle(reit({ ticker: 'ZZZZ', style: 'Foreign Large Blend' })).style).toBe('Real Estate');
+    expect(classifyImported(reit(), ctx()).style).toBe('Real Estate');
+  });
+
+  it('changes nothing else', () => {
+    expect(correctStyle(reit({ style: 'Other Alternatives' })).style).toBe('Other Alternatives');
+    expect(correctStyle(reit({ style: 'Custom: VICI' })).style).toBe('Custom: VICI');
+    expect(correctStyle(reit({ style: '' })).style).toBe('');
+    expect(correctStyle(reit({ ticker: 'ZZZZ', securityName: 'US Large Cap ex-REIT Fund' })).style).toBe('Domestic Large Value');
+    expect(correctStyle(row({ style: 'Domestic Mid Blend' })).style).toBe('Domestic Mid Blend');
   });
 });

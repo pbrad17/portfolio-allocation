@@ -194,7 +194,7 @@ function classify(meta, summary, name) {
 
   if (instrumentType === 'MUTUALFUND' || instrumentType === 'ETF') {
     const categoryName = summary?.fundProfile?.categoryName || null;
-    const match = matchCategory(categoryName);
+    const match = matchCategory(categoryName, name);
     if (match) {
       return {
         style: match.style,

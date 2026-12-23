@@ -93,3 +93,24 @@ describe('advisor corrections, 2026-12-22', () => {
     expect(matchCategory('Energy Limited Partnership').style).toBe('Midstream Energy');
   });
 });
+
+describe('Treasury bill funds', () => {
+  it.each(['BIL', 'SGOV', 'SHV'])('%s is short duration', t => {
+    expect(TICKER_DB[t].style).toBe('Short Duration Bonds');
+  });
+
+  it('are told apart from other ultrashort funds by name', () => {
+    expect(matchCategory('Ultrashort Bond', 'F/m US Treasury 3 Month Bill Fund').style).toBe('Short Duration Bonds');
+    expect(matchCategory('Ultrashort Bond', 'SPDR Bloomberg 3-12 Month T-Bill ETF').style).toBe('Short Duration Bonds');
+    expect(matchCategory('Ultrashort Bond', 'JPMorgan Ultra-Short Income ETF').style).toBe('Cash');
+  });
+
+  it('are read from the name when there is no category', () => {
+    expect(classifyFundByName('Example 0-3 Month Treasury Bond ETF').style).toBe('Short Duration Bonds');
+    expect(classifyFundByName('Example Treasury Inflation-Protected ETF').style).toBe('TIPS');
+  });
+
+  it('leave Treasury money market funds as Cash', () => {
+    expect(TICKER_DB.VUSXX.style).toBe('Cash');
+  });
+});

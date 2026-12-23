@@ -128,7 +128,9 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   securities not summing to 100%, stated on the Summary, PDF tab and PDF.
 - `src/utils/unsavedChanges.js` + `useUnsavedChanges.js` — counts edits since
   the last session export/load; live-quote prices do not count. Memory only.
-- `src/components/PdfPanel.jsx` — @react-pdf/renderer. Hard-won layout
+- `src/components/PdfPanel.jsx` — @react-pdf/renderer. The Positions section
+  (default ON) prints `getHouseholdPositions` and shares the Securities column
+  toggles, so its gain column is off by default too. Hard-won layout
   rules: rows are `wrap={false}`; left cells get `cellGutter` padding;
   securities font auto-sizes by column count (`holdingsFontSize`); the
   summary pie is measured-and-scaled to stay on page 1; gain columns are
@@ -160,8 +162,10 @@ changes box sizes, which is what keeps the PDF out of scope.
   each vote (dividend yield votes Value only), and the answer leaves Blend only
   when the available signals agree. One rich multiple alone is a Blend — this
   is what keeps mega caps like Alphabet out of the Growth box.
-- Ultrashort/T-bill ETFs (JPST, BIL, SGOV…) classify as **Cash** by advisor
-  convention; DFSD-style short-term bond funds are **Short Duration Bonds**
+- Ultrashort ETFs (JPST, MINT) classify as **Cash** by advisor convention.
+  Treasury bill funds (BIL, SGOV, SHV) are **Short Duration Bonds** (2026-12-22;
+  he left the pick to us, and T-bills are not inflation-protected). Treasury
+  money market funds stay Cash. DFSD-style short-term bond funds are **Short Duration Bonds**
   (which has a dedicated target — it replaced High Yield's slot; High Yield
   is a standalone 0%-target sleeve; TIPS is 0 for 95/5→70/30 per the model).
 - Midstream Energy is for pipeline partnerships (Morningstar "Energy Limited
@@ -183,7 +187,9 @@ changes box sizes, which is what keeps the PDF out of scope.
   Capitalization page covers the Domestic/Foreign style box only; its
   `coverage` block names and prices the equity it excludes (Emerging Markets,
   Real Estate, Other Equity, composites) on both the tab and the PDF.
-- REITs (Yahoo industry starting "REIT") are **Real Estate**, never a style box;
+- REITs (Yahoo industry starting "REIT") are **Real Estate**, never a style box
+  (`correctStyle` in sessionLookup.js enforces it on session load and import, by
+  TICKER_DB or the word REIT in the name, because old files store the old style);
   real estate SERVICES companies (CBRE, CSGP) stay in their style box. Funds
   Morningstar calls Short-Term Bond / Short Government are Short Duration Bonds.
 - `src/utils/properName.js` — all-caps custodian names get normal capitalization
@@ -247,8 +253,6 @@ sessionStorage to the local profile on disk, so confirm with the advisor).
 
 ## Open items / roadmap seeds
 
-- OPEN (asked 2026-12-22): advisor said T-bill ETFs belong with the inflation
-  class, probably meaning TIPS (already there). They stay Cash until he confirms.
 - The real Norman export has NO cost basis on any position, so gain/basis
   features must be verified against an augmented copy of it.
 - VTWNX in the Norman session is styled Investment Grade — should be a

@@ -23,12 +23,12 @@ test.describe('PDF report options persist', () => {
     const moveDown = row => sumRows().nth(row).locator('button').nth(1);
 
     await goPdf();
-    await expect(sectionCb(1)).toBeChecked();          // Capitalization
-    await expect(sectionCb(3)).not.toBeChecked();      // Expenses
+    await expect(sectionCb(2)).toBeChecked();          // Capitalization
+    await expect(sectionCb(4)).not.toBeChecked();      // Expenses
     await expect(cb('Cost Basis')).not.toBeChecked();
 
-    await sectionCb(1).uncheck();
-    await sectionCb(3).check();
+    await sectionCb(2).uncheck();
+    await sectionCb(4).check();
     await cb('Cost Basis').check();
     await cb('Unrl. G/L').check();
 
@@ -42,21 +42,21 @@ test.describe('PDF report options persist', () => {
     // The panel unmounts on every tab change
     await page.click('button:has-text("Securities")');
     await goPdf();
-    await expect(sectionCb(1)).not.toBeChecked();
-    await expect(sectionCb(3)).toBeChecked();
+    await expect(sectionCb(2)).not.toBeChecked();
+    await expect(sectionCb(4)).toBeChecked();
     await expect(cb('Cost Basis')).toBeChecked();
     await expect(cb('Unrl. G/L')).toBeChecked();
     expect(await sumLabels()).toEqual(after);
 
     await page.reload({ waitUntil: 'networkidle' });
     await goPdf();
-    await expect(sectionCb(1)).not.toBeChecked();
+    await expect(sectionCb(2)).not.toBeChecked();
     await expect(cb('Cost Basis')).toBeChecked();
     expect(await sumLabels()).toEqual(after);
 
     await page.click('button:has-text("Reset to defaults")');
-    await expect(sectionCb(1)).toBeChecked();
-    await expect(sectionCb(3)).not.toBeChecked();
+    await expect(sectionCb(2)).toBeChecked();
+    await expect(sectionCb(4)).not.toBeChecked();
     await expect(cb('Cost Basis')).not.toBeChecked();
     expect(await sumLabels()).toEqual(before);
 

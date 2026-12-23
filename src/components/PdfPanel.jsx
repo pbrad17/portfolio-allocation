@@ -11,7 +11,8 @@ import {
   getAccountTotal, getMarketValue, getPostValue,
   hasKnownBasis, getUnrealizedGain, getRealizedGain, getGainSummary,
 } from '../utils/calculations';
-import { formatCurrency, formatPercent, formatDate, formatDateFile } from '../utils/formatting';
+import { getHouseholdPositions } from '../utils/householdPositions';
+import { formatCurrency, formatPercent, formatPrice, formatQuantity, formatDate, formatDateFile } from '../utils/formatting';
 import { computeExpenseData, readExpenseCache } from '../utils/expenses';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
 import { loadPdfOptions, savePdfOptions, clearPdfOptions } from '../utils/pdfOptions';
@@ -75,6 +76,7 @@ const DEFAULT_SUM_COL_ORDER = ALL_SUM_COLS.filter(c => c.toggleable).map(c => c.
 const PDF_OPTION_DEFAULTS = {
   includeSections: {
     summary: true,
+    positions: true,
     capitalization: true,
     securities: true,
     expenses: false, // advisor opts in
@@ -109,7 +111,7 @@ const PDF_OPTION_DEFAULTS = {
     targetPct: true,
     difference: true,
   },
-  sectionOrder: ['summary', 'capitalization', 'securities', 'expenses'],
+  sectionOrder: ['summary', 'positions', 'capitalization', 'securities', 'expenses'],
   summaryColOrder: DEFAULT_SUM_COL_ORDER,
 };
 
@@ -138,8 +140,27 @@ const ALL_HOLD_COLS = [
   { key: 'pctAcct', label: '% Acct', width: 8, align: 'right', toggleable: true },
 ];
 
-function getVisibleCols(includeColumns) {
-  const visible = ALL_HOLD_COLS.filter(c => !c.toggleable || includeColumns[c.key]);
+// One row per security across every account. The toggles are the Securities
+// page's, so one switch (gains above all) covers both.
+const ALL_POS_COLS = [
+  { key: 'ticker', toggle: 'ticker', label: 'Ticker', width: 9, align: 'left' },
+  { key: 'name', label: 'Security', width: 20, align: 'left' },
+  { key: 'category', label: 'Asset Class', width: 15, align: 'left' },
+  { key: 'accounts', label: 'Accts', width: 5, align: 'right' },
+  { key: 'qty', toggle: 'qty', label: 'Qty', width: 10, align: 'right' },
+  { key: 'price', toggle: 'price', label: 'Price', width: 8, align: 'right' },
+  { key: 'current', label: 'Mkt Value', width: 11, align: 'right' },
+  { key: 'change', toggle: 'change', label: 'Change', width: 10, align: 'right' },
+  { key: 'postValue', toggle: 'postValue', label: 'Post Value', width: 11, align: 'right' },
+  { key: 'pct', label: '% Hhld', width: 7, align: 'right' },
+  { key: 'unrealized', toggle: 'unrealized', label: 'Unrl. G/L', width: 11, align: 'right' },
+  { key: 'location', label: 'Location', width: 10, align: 'left' },
+];
+
+function getVisibleCols(includeColumns, columns = ALL_HOLD_COLS) {
+  const visible = columns === ALL_POS_COLS
+    ? columns.filter(c => !c.toggle || includeColumns[c.toggle])
+    : columns.filter(c => !c.toggleable || includeColumns[c.key]);
   const totalW = visible.reduce((s, c) => s + c.width, 0);
   return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
@@ -184,7 +205,7 @@ function getVisibleCapCols(includeCapColumns) {
   return visible.map(c => ({ ...c, width: `${((c.width / totalW) * 100).toFixed(1)}%` }));
 }
 
-function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, summaryView, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty }) {
+function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, classificationGaps, sections, summaryView, capData, accounts, chartImage, theme, includeSections, includeColumns, includeSummaryColumns, includeCapColumns, showZeroRows, sectionOrder, summaryColOrder, expenseData, expenseCacheEmpty, positions }) {
   const c = PALETTES[theme] || PALETTES.light;
   const s = stylesCache[theme] || stylesCache.light;
   // Sub-rows (e.g. Municipal Bonds under Investment Grade) are already
@@ -561,6 +582,99 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
     });
   }
 
+  function renderPositionsPages() {
+    const cols = getVisibleCols(includeColumns, ALL_POS_COLS);
+    const fs = holdingsFontSize(cols.length);
+    const taxColors = { taxable: c.steelBlue, deferred: c.accent, free: c.positive };
+    const valGetters = {
+      ticker: p => p.ticker,
+      name: p => p.name,
+      category: p => p.category,
+      accounts: p => p.accountCount,
+      qty: p => formatQuantity(p.quantity),
+      price: p => (p.price == null ? 'varies' : '$' + formatPrice(p.price)),
+      current: p => formatCurrency(p.currentValue),
+      change: p => formatCurrency(p.proposedChange),
+      postValue: p => formatCurrency(p.postValue),
+      pct: p => formatPercent(p.pct),
+      unrealized: p => (p.unrealizedGain == null ? '—' : formatCurrency(p.unrealizedGain) + (p.basisComplete ? '' : '*')),
+    };
+    const cell = (p, col) => {
+      const box = [{ width: col.width }, cellGutter(col.align)];
+      if (col.key === 'location') {
+        return (
+          <View key={col.key} style={[...box, { paddingLeft: 6, paddingTop: 1 }]}>
+            <View style={{ flexDirection: 'row', height: 5 }}>
+              {Object.keys(taxColors).filter(k => p.postValue > 0 && p.byTax[k] > 0).map(k => (
+                <View key={k} style={{ width: `${(p.byTax[k] / p.postValue) * 100}%`, backgroundColor: taxColors[k] }} />
+              ))}
+            </View>
+          </View>
+        );
+      }
+      const color = col.key === 'unrealized' ? diffColor(p.unrealizedGain) : undefined;
+      return (
+        <Text key={col.key} style={[s.cell, { fontSize: fs, textAlign: col.align }, ...box, color ? { color } : {}]}>
+          {valGetters[col.key](p)}
+        </Text>
+      );
+    };
+    const totals = {
+      name: 'Household Total',
+      current: formatCurrency(positions.currentTotal),
+      change: formatCurrency(positions.total - positions.currentTotal),
+      postValue: formatCurrency(positions.total),
+      pct: formatPercent(positions.total > 0 ? 1 : 0),
+    };
+    const showsGains = includeColumns.unrealized;
+    const footNotes = [
+      showsGains && positions.positions.some(p => p.lotsWithBasis > 0 && !p.basisComplete)
+        && '* Covers only the holdings whose cost basis is known.',
+      showsGains && positions.positions.some(p => p.lotsWithBasis === 0 && !p.isCash)
+        && 'A dash means no cost basis is on file.',
+      positions.unidentified.count > 0
+        && `The total includes ${formatCurrency(positions.unidentified.value)} in ${positions.unidentified.count} holding${positions.unidentified.count === 1 ? '' : 's'} with no symbol or name, not listed above.`,
+    ].filter(Boolean);
+    return (
+      <Page size="LETTER" style={s.page} key="positions">
+        <View style={s.header}>
+          <Text style={s.title}>Household Positions</Text>
+          <Text style={s.subtitle}>
+            {assumptions.clientName} | As of {formatDate(assumptions.asOfDate)} | Each security once, summed across all accounts
+          </Text>
+        </View>
+        <View style={s.tableHeader} fixed>
+          {cols.map(col => (
+            <Text key={col.key} style={[s.th, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align), col.key === 'location' ? { paddingLeft: 6 } : {}]}>{col.label}</Text>
+          ))}
+        </View>
+        {positions.positions.map((p, i) => (
+          <View key={p.key} style={[s.row, i % 2 === 0 ? s.rowEven : s.rowAlt]} wrap={false}>
+            {cols.map(col => cell(p, col))}
+          </View>
+        ))}
+        <View style={s.totalRow} wrap={false}>
+          {cols.map(col => (
+            <Text key={col.key} style={[s.cellAccent, { fontSize: fs, width: col.width, textAlign: col.align }, cellGutter(col.align)]}>{totals[col.key] || ''}</Text>
+          ))}
+        </View>
+        <View style={{ marginTop: 8 }} wrap={false}>
+          <View style={{ flexDirection: 'row', marginBottom: 3 }}>
+            {[['taxable', 'Taxable'], ['deferred', 'Tax-deferred'], ['free', 'Tax-free']].map(([k, label]) => (
+              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}>
+                <View style={{ width: 10, height: 5, backgroundColor: taxColors[k], marginRight: 4 }} />
+                <Text style={{ fontSize: 7, color: c.steelBlue }}>{label}</Text>
+              </View>
+            ))}
+          </View>
+          {footNotes.map(note => (
+            <Text key={note} style={{ fontSize: 7, color: c.steelBlue, marginBottom: 2 }}>{note}</Text>
+          ))}
+        </View>
+      </Page>
+    );
+  }
+
   function renderExpensesPage() {
     const { funds, totals, excluded, uncheckedCount, asOf } = expenseData;
 
@@ -659,6 +773,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
 
   const pageRenderers = {
     summary: renderSummaryPage,
+    positions: renderPositionsPages,
     capitalization: renderCapitalizationPage,
     securities: renderSecuritiesPages,
     expenses: renderExpensesPage,
@@ -802,6 +917,7 @@ export default function PdfPanel() {
           summaryColOrder={summaryColOrder}
           expenseData={expenseData}
           expenseCacheEmpty={expenseCacheEmpty}
+          positions={getHouseholdPositions(accounts, { asOf: assumptions.asOfDate, view: summaryView })}
         />
       ).toBlob();
 
@@ -839,6 +955,7 @@ export default function PdfPanel() {
           <div className="space-y-2">
             {[
               { key: 'summary', label: 'Summary', desc: `Household rollup table + pie chart (${summaryView === 'model' ? 'Model' : 'Condensed'} view, set on the Summary tab)` },
+              { key: 'positions', label: 'Positions', desc: 'Each security once, summed across all accounts' },
               { key: 'capitalization', label: 'Capitalization', desc: 'Equity style breakdown (Domestic / International / Combined) — managed accounts' },
               { key: 'securities', label: 'Securities', desc: 'Per-account holdings detail' },
               { key: 'expenses', label: 'Expenses', desc: 'Fund expense ratios and estimated annual costs', hint: expenseCacheEmptyUi ? '(fetch expense ratios on the Expenses tab first)' : null },
@@ -869,7 +986,7 @@ export default function PdfPanel() {
           <p className="text-sm text-steel-blue mb-3">Reorder sections in the PDF:</p>
           <div className="space-y-1">
             {visibleOrder.map((key, visIdx) => {
-              const labels = { summary: 'Summary', capitalization: 'Capitalization', securities: 'Securities', expenses: 'Expenses' };
+              const labels = { summary: 'Summary', positions: 'Positions', capitalization: 'Capitalization', securities: 'Securities', expenses: 'Expenses' };
               const fullIdx = sectionOrder.indexOf(key);
               return (
                 <div key={key} className="flex items-center gap-2 py-1.5 px-3 bg-alt-bg rounded border border-border">
@@ -897,7 +1014,7 @@ export default function PdfPanel() {
         })()}
 
         {/* Column selection boxes */}
-        {(includeSections.summary || includeSections.capitalization || includeSections.securities) && (
+        {(includeSections.summary || includeSections.positions || includeSections.capitalization || includeSections.securities) && (
           <div className="flex gap-4 flex-wrap">
             {includeSections.summary && (
               <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
@@ -936,9 +1053,9 @@ export default function PdfPanel() {
                 <p className="text-xs text-text-primary/40 mt-2">Category is always included and locked as the first column.</p>
               </div>
             )}
-            {includeSections.securities && (
+            {(includeSections.securities || includeSections.positions) && (
               <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
-                <p className="text-sm text-steel-blue mb-3">Select columns for Securities pages:</p>
+                <p className="text-sm text-steel-blue mb-3">Select columns for Positions and Securities pages:</p>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { key: 'ticker', label: 'Ticker' },

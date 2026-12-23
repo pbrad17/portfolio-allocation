@@ -93,8 +93,8 @@ export const CATEGORY_TO_STYLE = {
   'Intermediate Core Bond':      { style: 'Investment Grade', confidence: 'high' },
   'Intermediate Core-Plus Bond': { style: 'Investment Grade', confidence: 'high' },
   'Short-Term Bond':             { style: 'Short Duration Bonds', confidence: 'high' },
-  // Advisor convention: T-bill / ultrashort ETFs (BIL, SGOV, SHV, JPST, MINT)
-  // are treated as cash equivalents — flag for review since some ultrashort
+  // Advisor convention: ultrashort ETFs (JPST, MINT) are treated as cash
+  // equivalents, except Treasury bill funds (see matchCategory) — flag for review since some ultrashort
   // funds take modest credit risk (those belong in Short Duration Bonds).
   'Ultrashort Bond':             { style: 'Cash', confidence: 'review' },
   'Long-Term Bond':              { style: 'Investment Grade', confidence: 'high' },
@@ -186,6 +186,7 @@ const NAME_RULES = [
   { re: /\bmuni(cipal)?\b/i,                                        style: 'Municipal Bonds' },
   { re: /emerging market/i,                                         style: 'Emerging Markets' },
   { re: /(international|foreign|world|global|ex[ -]?us|eafe).*(bond|fixed income|debt)|(bond|fixed income).*(international|global|world)/i, style: 'Foreign Bonds' },
+  { re: /\bt-?bills?\b|treasury bill|month treasury/i,               style: 'Short Duration Bonds' },
   { re: /(short|ultra ?short)[ -]?(term|duration)?[ -]?(bond|fixed income|treasury|government|corporate)/i, style: 'Short Duration Bonds' },
   { re: /(intermediate|long)[ -]?(term|duration)?[ -]?(bond|fixed income|treasury|government|corporate)|(core|total|aggregate|corporate|government|investment[ -]?grade|securitized) (bond|fixed income)|bond (fund|etf|index|market)/i, style: 'Investment Grade' },
   { re: /real estate|\breit\b/i,                                    style: 'Real Estate' },
@@ -224,9 +225,14 @@ export function classifyFundByName(name) {
 // Look up a Morningstar category name. Returns { style, confidence, reason? }
 // or null if the category is unrecognized. style === null with confidence
 // 'manual' means composite — must be set up as a Custom Security.
-export function matchCategory(categoryName) {
+export function matchCategory(categoryName, fundName) {
   if (!categoryName || typeof categoryName !== 'string') return null;
   const trimmed = categoryName.trim();
+
+  // Treasury bill funds (BIL, SGOV) are Short Duration Bonds, not Cash
+  if (trimmed === 'Ultrashort Bond' && /treasury|\bt-?bills?\b/i.test(fundName || '')) {
+    return { style: 'Short Duration Bonds', confidence: 'high' };
+  }
 
   const exact = CATEGORY_TO_STYLE[trimmed];
   if (exact) return exact;

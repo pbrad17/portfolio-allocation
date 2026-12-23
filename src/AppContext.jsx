@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { TICKER_DB } from './data/tickerDb';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './utils/nameSimilarity';
-import { findSessionHolding, classifyImported } from './utils/sessionLookup';
+import { findSessionHolding, classifyImported, correctStyle } from './utils/sessionLookup';
 import { todayIso } from './utils/formatting';
 import { isUsdQuote } from './utils/priceStatus';
 import { isFetchableTicker } from './utils/expenses';
@@ -571,7 +571,7 @@ export function AppProvider({ children }) {
       ...acct,
       // Backward compat: session files older than v1.3 lack the managed flag
       managed: acct.managed !== false ? true : false,
-      holdings: acct.holdings.map(h => ({
+      holdings: acct.holdings.map(h => correctStyle({
         ...createEmptyHolding(),
         ...h,
         ticker: canonicalTicker(h.ticker || ''),
