@@ -1,9 +1,19 @@
 import { useState, useRef, useMemo } from 'react';
 import { useAppContext } from '../AppContext';
+import SortHeader from './SortHeader';
 import { formatCurrency } from '../utils/formatting';
 import {
   EXPENSE_CACHE_KEY, readExpenseCache, getTickerValues, computeExpenseData,
 } from '../utils/expenses';
+
+const COLUMNS = [
+  { key: 'ticker', label: 'Ticker' },
+  { key: 'name', label: 'Name' },
+  { key: 'marketValue', label: 'Market Value' },
+  { key: 'erFraction', label: 'Expense Ratio' },
+  { key: 'annualCost', label: 'Est. Annual Cost $' },
+];
+const isText = key => key === 'ticker' || key === 'name';
 
 const BATCH_SIZE = 15;
 const BATCH_DELAY_MS = 350;
@@ -98,8 +108,23 @@ export default function ExpensesPanel() {
     funds: fundRows,
     excluded: noDataFunds,
     uncheckedCount,
+    managedAccountValue,
     totals: { fundAssets: totalFundValue, totalAnnualCost, weightedAvgDisplay },
   } = expenseData;
+
+  const [sort, setSort] = useState({ sortKey: 'annualCost', sortDir: 'desc' });
+  // First click shows the biggest number, or A-Z; clicking again flips it
+  const sortBy = key => setSort(s => ({
+    sortKey: key,
+    sortDir: s.sortKey === key ? (s.sortDir === 'desc' ? 'asc' : 'desc') : isText(key) ? 'asc' : 'desc',
+  }));
+  const sortedRows = useMemo(() => {
+    const { sortKey, sortDir } = sort;
+    const compare = (a, b) => (isText(sortKey)
+      ? (a[sortKey] || '').localeCompare(b[sortKey] || '')
+      : a[sortKey] - b[sortKey]);
+    return [...fundRows].sort((a, b) => (sortDir === 'asc' ? compare(a, b) : compare(b, a)));
+  }, [fundRows, sort]);
 
   const hasHoldings = sessionTickers.length > 0;
 
@@ -177,13 +202,13 @@ export default function ExpensesPanel() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-header-bg">
-                    {['Ticker', 'Name', 'Market Value', 'Expense Ratio', 'Est. Annual Cost $'].map(h => (
-                      <th key={h} className="px-3 py-2 text-left text-xs font-medium text-text-primary/90 whitespace-nowrap">{h}</th>
+                    {COLUMNS.map(c => (
+                      <SortHeader key={c.key} label={c.label} sortKey={c.key} view={sort} onSort={sortBy} className="px-3 py-2 text-xs whitespace-nowrap" />
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {fundRows.map(row => (
+                  {sortedRows.map(row => (
                     <tr key={row.ticker} className="border-b border-border-light hover:bg-alt-bg/50">
                       <td className="px-3 py-1.5 font-semibold">{row.ticker}</td>
                       <td className="px-3 py-1.5 text-text-primary/80">{row.name}</td>
@@ -201,6 +226,13 @@ export default function ExpensesPanel() {
                 </tbody>
               </table>
             </div>
+          )}
+
+          {managedAccountValue > 0 && (
+            <p className="text-xs text-steel-blue/80 mb-6">
+              Separately managed accounts ({formatCurrency(managedAccountValue)}) are not included: their
+              fees are not published, so the figures above leave them out.
+            </p>
           )}
 
           {/* Funds excluded for lack of data */}

@@ -216,7 +216,7 @@ export function getClassificationGaps(accounts, customSecurities = {}) {
 // Portfolio columns / targets / reallocation are computed on the managed
 // basis (accounts where managed !== false); Overall columns include every
 // account. `total` keeps its old meaning (managed total) for compatibility.
-export function getSummaryData(accounts, targetProfile, customSecurities = {}, view = 'standard') {
+export function getSummaryData(accounts, targetProfile, customSecurities = {}, view = 'condensed') {
   const managedAccounts = accounts.filter(a => a.managed !== false);
   const total = getPortfolioTotal(managedAccounts);
   const overallTotal = getPortfolioTotal(accounts);

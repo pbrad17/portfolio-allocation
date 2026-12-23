@@ -2,7 +2,7 @@
 // Both surfaces derive their numbers from computeExpenseData so they can
 // never disagree — single source of truth.
 import { getPostValue } from './calculations';
-import { NO_SYMBOL } from './ticker';
+import { NO_SYMBOL, isManagedAccount } from './ticker';
 
 export const EXPENSE_CACHE_KEY = 'bp-expense-ratios';
 
@@ -11,11 +11,11 @@ export const EXPENSE_CACHE_KEY = 'bp-expense-ratios';
 // "excluded" (never silently averaged in as zero).
 export const FUND_TYPES = new Set(['MUTUALFUND', 'ETF', 'MONEYMARKET']);
 
-// Skip cash placeholders ($$$$), private investments with no symbol, and
-// CUSIP-like identifiers (9-char alphanumerics containing digits) that Yahoo
+// Skip cash placeholders ($$$$), private investments with no symbol,
+// separately managed accounts, and CUSIP-like identifiers (9-char alphanumerics containing digits) that Yahoo
 // won't recognize.
 export function isFetchableTicker(ticker) {
-  return ticker !== NO_SYMBOL && !/^\$+$/.test(ticker) && !(/^[A-Z0-9]{9}$/.test(ticker) && /\d/.test(ticker));
+  return ticker !== NO_SYMBOL && !isManagedAccount({ ticker }) && !/^\$+$/.test(ticker) && !(/^[A-Z0-9]{9}$/.test(ticker) && /\d/.test(ticker));
 }
 
 export function readExpenseCache() {
@@ -33,7 +33,7 @@ export function getTickerValues(accounts) {
   for (const acct of accounts) {
     for (const h of acct.holdings) {
       const t = h.ticker?.toUpperCase().trim();
-      if (!t || !isFetchableTicker(t)) continue;
+      if (!t || !isFetchableTicker(t) || isManagedAccount(h)) continue;
       values[t] = (values[t] || 0) + getPostValue(h);
     }
   }
@@ -75,6 +75,7 @@ export function erDisplay(entry, fraction) {
 //                totalAnnualCost },
 //   excluded:  [{ ticker, name }]  fund-type entries with no usable ER,
 //   uncheckedCount: holdings never fetched,
+//   managedAccountValue: separately managed accounts, whose fees are unknown,
 //   asOf:      latest fetchedAt among USED entries (null if none),
 // }
 export function computeExpenseData(accounts, erCache) {
@@ -131,6 +132,8 @@ export function computeExpenseData(accounts, erCache) {
     totals: { fundAssets, weightedAvgFraction, weightedAvgDisplay, totalAnnualCost },
     excluded,
     uncheckedCount,
+    managedAccountValue: accounts.flatMap(a => a.holdings).filter(isManagedAccount)
+      .reduce((s, h) => s + getPostValue(h), 0),
     asOf,
   };
 }

@@ -3,7 +3,7 @@ import { boot, dropFiles, sessionJson } from './helpers.js';
 
 test('tabs are grouped by what they are for, and every one opens', async ({ page }) => {
   await boot(page);
-  const groups = { Inputs: ['Assumptions', 'Securities', 'Database'], Review: ['Positions', 'Summary', 'Capitalization', 'Analysis', 'Expenses'], Output: ['Trades', 'PDF Report'] };
+  const groups = { Inputs: ['Assumptions', 'Securities', 'Database'], Review: ['Summary', 'Positions', 'Capitalization', 'Analysis', 'Expenses'], Output: ['Trades', 'PDF Report'] };
   for (const [name, tabs] of Object.entries(groups)) {
     const buttons = page.getByRole('group', { name }).getByRole('button');
     await expect(buttons).toHaveText(tabs);

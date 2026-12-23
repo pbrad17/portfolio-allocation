@@ -461,7 +461,7 @@ export const TICKER_DB = {
   "KMB": { name: "Kimberly-Clark", style: "Domestic Large Value", price: 0.00 },
   "KMI": { name: "Kinder Morgan", style: "Domestic Large Value", price: 0.00 },
   "KMX": { name: "CarMax", style: "Domestic Mid Blend", price: 0.00 },
-  "KO": { name: "Coca-Cola Co.", style: "Domestic Large Value", price: 78.1 },
+  "KO": { name: "Coca-Cola Co.", style: "Domestic Large Blend", price: 78.1 },
   "KPCPY": { name: "Kasikornbank Public Co Ltd ADR", style: "Emerging Markets", price: 27.045 },
   "KR": { name: "Kroger", style: "Domestic Large Value", price: 0.00 },
   "KT": { name: "KT Corp ADR", style: "Foreign Large Value", price: 17.28 },

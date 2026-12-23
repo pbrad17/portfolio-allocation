@@ -24,7 +24,7 @@ import { getMarketValue, getPostValue, getUnrealizedGain, hasKnownBasis } from '
 import { getTaxStatus, taxStatusLabel, isSheltered } from '../data/accountTax';
 import { displayName, sleeveOf, VALUE_SLEEVES } from '../data/styleMapping';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './nameSimilarity';
-import { NO_SYMBOL } from './ticker';
+import { NO_SYMBOL, isManagedAccount } from './ticker';
 
 // Cash placeholders ($, $$$$) — same convention as calculations.js and
 // analytics.js.
@@ -159,6 +159,7 @@ export function getHouseholdPositions(accounts, options = {}) {
           ticker: id.ticker,
           groupedBy: id.groupedBy,
           isCash: isCashTicker(id.ticker),
+          isManagedAccount: isManagedAccount(h),
           quantity: 0,
           currentValue: 0,
           proposedChange: 0,
@@ -270,7 +271,7 @@ export function getHouseholdPositions(accounts, options = {}) {
     multiAccountCount: positions.filter(p => p.accountCount > 1).length,
     conflictCount: positions.filter(p => p.hasConflict).length,
     cashValue: positions.filter(p => p.isCash).reduce((s, p) => s + p.postValue, 0),
-    largest: positions.find(p => !p.isCash) || null,
+    largest: positions.find(p => !p.isCash && !p.isManagedAccount) || null,
     // Disclosure: a page that models only part of the portfolio has to say so.
     // Both blocks are zero on clean data, and the UI stays silent then.
     unidentified: { count: unidentifiedCount, value: unidentifiedValue },

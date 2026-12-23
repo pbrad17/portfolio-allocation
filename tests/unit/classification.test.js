@@ -82,3 +82,14 @@ describe('"NO NUMBER" private investments', () => {
     expect(positions.map(p => [p.name, p.value])).toEqual([['FUND ONE', 70], ['FUND TWO', 30]]);
   });
 });
+
+describe('advisor corrections, 2026-12-22', () => {
+  it('files Coca-Cola as Large Blend, as Morningstar does', () => {
+    expect(TICKER_DB.KO.style).toBe('Domestic Large Blend');
+  });
+
+  it('keeps Midstream Energy for pipeline partnerships, not every energy fund', () => {
+    expect(matchCategory('Equity Energy')).toEqual({ style: 'Domestic Large Blend', confidence: 'review' });
+    expect(matchCategory('Energy Limited Partnership').style).toBe('Midstream Energy');
+  });
+});

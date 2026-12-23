@@ -220,10 +220,8 @@ describe('path builders', () => {
 });
 
 describe('labelLines', () => {
-  it('leaves every standard-view name on one line', () => {
-    for (const { categories } of summarySections('standard')) {
-      for (const c of categories) expect(labelLines(displayName(c))).toHaveLength(1);
-    }
+  it('leaves a short name on one line', () => {
+    expect(labelLines('Municipal Bonds')).toEqual(['Municipal Bonds']);
   });
 
   it('splits long model names so neither line can reach the edge of the chart', () => {

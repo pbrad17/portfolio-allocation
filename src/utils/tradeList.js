@@ -5,8 +5,10 @@
 import { getMarketValue, getRealizedGain } from './calculations';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
 import { isCashTicker } from './householdPositions';
+import { isManagedAccount } from './ticker';
 
-// Bonds are entered by face amount, so a share count would mislead
+// Bonds are entered by face amount, and a managed account by its dollar value,
+// so a share count would mislead
 const CUSIP_RE = /^(?=.*\d)[A-Z0-9]{9}$/;
 
 function toTrade(holding, account, asOf) {
@@ -23,7 +25,7 @@ function toTrade(holding, account, asOf) {
     price: holding.price,
     amount,
     full,
-    shares: CUSIP_RE.test(holding.ticker) || !(holding.price > 0) ? null
+    shares: CUSIP_RE.test(holding.ticker) || isManagedAccount(holding) || !(holding.price > 0) ? null
       : full ? holding.quantity : amount / holding.price,
     oversold: change < 0 && amount > value + 1 ? amount - value : 0,
     gain,

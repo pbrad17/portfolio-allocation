@@ -9,7 +9,7 @@ const wordKey = word => word.toUpperCase().replace(/['’]|\.$/g, '');
 
 const SMALL_WORDS = new Set(['and', 'of', 'the', 'for', 'in', 'on', 'to']);
 // Abbreviations the ticker database does not happen to contain
-const ACRONYMS = ['LLC', 'LP', 'LLP', 'ETN', 'GNMA', 'FNMA', 'FHLMC', 'FHLB', 'FFCB', 'GO', 'CD', 'FDIC',
+const ACRONYMS = ['SMA', 'LLC', 'LP', 'LLP', 'ETN', 'GNMA', 'FNMA', 'FHLMC', 'FHLB', 'FFCB', 'GO', 'CD', 'FDIC',
   'UIT', 'BDC', 'SPAC', 'EM', 'EMU', 'UK', 'FTSE', 'CLO', 'MBS', 'NY', 'NJ', 'II', 'III', 'IV', 'VI', 'VII',
   'ONEOK', 'IDEXX', 'AMETEK', 'ANSYS', 'PACCAR', 'STERIS', 'SLB'];
 

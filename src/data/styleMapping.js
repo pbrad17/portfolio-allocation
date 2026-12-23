@@ -64,9 +64,9 @@ export const TARGET_ROLLUP = {
   // dedicated target (see targetProfiles.js), so it no longer rolls into IG.
 };
 
-// Summary views. 'standard' keeps value inside Domestic / Foreign; 'model' uses
-// the rows, order and names of the firm's Hemington grid, where value is its
-// own asset class. Categories outside that grid follow it with their usual names.
+// Summary views. Both use the names of the firm's Hemington grid. 'model' also
+// has its rows and order, where value is its own asset class; 'condensed' keeps
+// value inside Domestic / Foreign. Categories outside the grid keep their names.
 export const VALUE_SLEEVES = { 'Domestic Value': 'Domestic', 'Foreign Value': 'Foreign' };
 
 const MODEL_SECTIONS = {
@@ -95,9 +95,10 @@ export function summarySections(view) {
 
 // What the advisor reads for a stored style or category. The stored word stays
 // "Foreign" (saved sessions and cached lookups use it); the screen, PDF and
-// spreadsheet exports say "International".
+// spreadsheet exports say "International". Pass the summary view when naming an
+// asset class, which gives the grid's name; leave it out for a holding's style.
 export function displayName(name, view) {
-  return (view === 'model' && MODEL_NAMES[name]) || (name || '').replace(/^Foreign\b/, 'International');
+  return (view && MODEL_NAMES[name]) || (name || '').replace(/^Foreign\b/, 'International');
 }
 
 // The stored style behind a displayed one, for re-importing our own exports.

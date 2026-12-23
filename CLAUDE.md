@@ -69,7 +69,7 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   (a repurchase inside an IRA escalates to PERMANENT per Rev. Rul. 2008-5),
   asset-location review, and projected income.
 - `src/utils/householdPositions.js` + `components/PositionsPanel.jsx` —
-  Positions tab (between Securities and Summary): ONE ROW PER SECURITY summed
+  Positions tab: ONE ROW PER SECURITY summed
   across every account, which the account-organized Securities tab cannot
   show. Grouped by ticker, falling back to security name so a no-symbol bond
   still consolidates; a row with neither is counted in the household total and
@@ -164,6 +164,10 @@ changes box sizes, which is what keeps the PDF out of scope.
   convention; DFSD-style short-term bond funds are **Short Duration Bonds**
   (which has a dedicated target — it replaced High Yield's slot; High Yield
   is a standalone 0%-target sleeve; TIPS is 0 for 95/5→70/30 per the model).
+- Midstream Energy is for pipeline partnerships (Morningstar "Energy Limited
+  Partnership"); general energy funds are sector equity like any other sector.
+- KO is Large Blend per Morningstar, fixed in TICKER_DB, which is read before the
+  live heuristic (whose thresholds are unchanged and still call it Growth).
 - Cost basis 0/blank = UNKNOWN → render em-dash, never a fake $0 gain.
   'average cost basis' (per-share) must NEVER map to costBasis (total).
 - Per-account `taxStatus` ('taxable' | 'deferred' | 'free', `data/accountTax.js`,
@@ -190,9 +194,16 @@ changes box sizes, which is what keeps the PDF out of scope.
 - `src/utils/ticker.js` — share classes: Schwab `BRK/B`, Yahoo `BRK-B`, stored
   as `BRK.B`. `NO NUMBER` is Schwab's symbol for EVERY third-party-reported
   private investment: match those by name, default Other Alternatives, no quote.
+- Separately managed accounts are entered as ONE row ("MUNISMA", "AB Muni SMA
+  Account") standing for many securities. `isManagedAccount` (`ticker.js`) finds
+  them by "SMA" / "separately managed" in the name, or a ticker of 6+ characters
+  that starts or ends with SMA. They count in every total but are never a single
+  position: no concentration flag, largest holding, wash-sale warning, share
+  count, price or expense lookup.
 - EM domicile: Morningstar framework + advisor override (HK/Macau = EM).
-- Summary views (`summaryView`: 'standard' | 'model', UI preference in
-  `bp-summary-view`): the model view uses the Hemington grid's rows, order and
+- Summary views (`summaryView`: 'model' (default) | 'condensed', UI preference in
+  `bp-summary-view`; a stored 'standard' is the old default, read as model). Both
+  use the grid's names; condensed folds value into All Cap. The model view uses the Hemington grid's rows, order and
   names, with U.S. and International Value as their OWN asset classes (not
   sub-rows). EVERY Domestic / Foreign holding with a Value style counts there
   (advisor decision 2026-12-22), single stocks included. One switch drives the
@@ -236,11 +247,8 @@ sessionStorage to the local profile on disk, so confirm with the advisor).
 
 ## Open items / roadmap seeds
 
-- OPEN (ask advisor): should T-bill ETFs count toward the Short Duration
-  Bonds target instead of Cash?
-- OPEN (ask advisor): the recalibrated equity heuristic reads KO as Growth
-  (forward P/E 25.09, 0.09 over the threshold). Thresholds were left alone
-  rather than tuned around one name — confirm that's the right call.
+- OPEN (asked 2026-12-22): advisor said T-bill ETFs belong with the inflation
+  class, probably meaning TIPS (already there). They stay Cash until he confirms.
 - The real Norman export has NO cost basis on any position, so gain/basis
   features must be verified against an augmented copy of it.
 - VTWNX in the Norman session is styled Investment Grade — should be a

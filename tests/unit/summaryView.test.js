@@ -26,7 +26,7 @@ describe('model targets', () => {
 
   it('adds up to 100% in both views for every profile', () => {
     for (const [name, p] of Object.entries(TARGET_PROFILES)) {
-      for (const view of ['standard', 'model']) {
+      for (const view of ['condensed', 'model']) {
         const sum = getSummaryData(accounts, p, {}, view).rows
           .filter(r => !r.subRow).reduce((s, r) => s + r.targetPct, 0);
         expect(sum, `${name} ${view}`).toBeCloseTo(1, 6);
@@ -36,11 +36,11 @@ describe('model targets', () => {
 });
 
 describe('getSummaryData views', () => {
-  it('keeps value inside Domestic and Foreign in the standard view', () => {
+  it('keeps value inside Domestic and Foreign in the condensed view', () => {
     const { rows } = getSummaryData(accounts, profile);
     expect(row(rows, 'Domestic').portfolioDollar).toBe(500);
     expect(row(rows, 'Domestic').targetPct).toBeCloseTo(0.527, 6);
-    expect(row(rows, 'Foreign').label).toBe('International');
+    expect(row(rows, 'Foreign').label).toBe('International All Cap');
     expect(row(rows, 'Domestic Value')).toBeUndefined();
   });
 
@@ -68,7 +68,7 @@ describe('getSummaryData views', () => {
       const { rows } = getSummaryData(accounts, profile, {}, view);
       return summarySections(view).map(s => getSectionTotal(rows, s.categories));
     };
-    totals('standard').forEach((t, i) => {
+    totals('condensed').forEach((t, i) => {
       for (const key of Object.keys(t)) expect(totals('model')[i][key]).toBeCloseTo(t[key], 6);
     });
   });
@@ -80,7 +80,7 @@ describe('getSummaryData views', () => {
     ]);
   });
 
-  it('splits a custom security with a value portion, and folds it back in the standard view', () => {
+  it('splits a custom security with a value portion, and folds it back in the condensed view', () => {
     const accts = [{ id: 1, name: 'A', holdings: [h('MIX', 'Custom: MIX', 1000)] }];
     const custom = { MIX: { name: 'Mix', allocations: { Domestic: 0.5, 'Domestic Value': 0.2, Cash: 0.3 } } };
     expect(row(getSummaryData(accts, profile, custom, 'model').rows, 'Domestic Value').portfolioDollar).toBeCloseTo(200, 6);
@@ -94,7 +94,7 @@ describe('getSummaryData views', () => {
     expect(drift.find(d => d.category === 'Domestic Value').label).toBe('U.S. All Cap Value');
     const jpm = view => getHouseholdPositions(accounts, { view }).positions.find(p => p.ticker === 'JPM').category;
     expect(jpm('model')).toBe('U.S. All Cap Value');
-    expect(jpm('standard')).toBe('Domestic');
+    expect(jpm('condensed')).toBe('U.S. All Cap');
   });
 });
 
@@ -117,7 +117,7 @@ describe('names', () => {
 });
 
 it('lists Cash first in Fixed Income in both views', () => {
-  for (const view of ['standard', 'model']) {
+  for (const view of ['condensed', 'model']) {
     expect(summarySections(view).find(s => s.name === 'Fixed Income').categories[0]).toBe('Cash');
   }
 });

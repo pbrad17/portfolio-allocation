@@ -3,6 +3,7 @@ import { useAppContext } from '../AppContext';
 import {
   getHouseholdPositions, filterPositions, sortPositions,
 } from '../utils/householdPositions';
+import SortHeader from './SortHeader';
 import { displayName } from '../data/styleMapping';
 import { formatCurrency, formatPercent, formatQuantity, formatPrice, formatDate } from '../utils/formatting';
 
@@ -86,32 +87,6 @@ function GainCell({ value, complete, lotsWithBasis, lotCount }) {
         >*</span>
       )}
     </span>
-  );
-}
-
-/**
- * A sortable column header. Defined at module level rather than inside the
- * panel so the table head is not torn down and rebuilt on every keystroke in
- * the filter box.
- */
-function SortHeader({ label, sortKey, align = 'left', title, view, onSort }) {
-  const active = view.sortKey === sortKey;
-  return (
-    <th
-      className={`px-2 py-1.5 font-medium text-text-primary/90 ${align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left'}`}
-      title={title}
-      aria-sort={active ? (view.sortDir === 'desc' ? 'descending' : 'ascending') : undefined}
-    >
-      <button
-        onClick={() => onSort(sortKey)}
-        className={`inline-flex items-center gap-1 hover:text-accent transition-colors ${active ? 'text-accent' : ''}`}
-      >
-        {label}
-        {active && (
-          <span aria-hidden="true" className="text-[9px]">{view.sortDir === 'desc' ? '▼' : '▲'}</span>
-        )}
-      </button>
-    </th>
   );
 }
 
@@ -295,6 +270,9 @@ export default function PositionsPanel() {
                   </td>
                   <td className="px-2 py-1.5 max-w-[260px] truncate" title={p.name}>
                     {p.name || <span className="text-text-primary/30">—</span>}
+                    {p.isManagedAccount && (
+                      <span className="ml-1.5 text-[10px] text-steel-blue" title="Separately managed account: one row standing for many securities">managed account</span>
+                    )}
                     {p.styleConflict && (
                       <ConflictChip
                         label="style"

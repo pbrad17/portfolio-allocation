@@ -22,8 +22,8 @@ const TAB_GROUPS = [
     { id: 'database', label: 'Database' },
   ] },
   { name: 'Review', tabs: [
-    { id: 'positions', label: 'Positions' },
     { id: 'summary', label: 'Summary' },
+    { id: 'positions', label: 'Positions' },
     { id: 'capitalization', label: 'Capitalization' },
     { id: 'analysis', label: 'Analysis' },
     { id: 'expenses', label: 'Expenses' },

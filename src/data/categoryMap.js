@@ -75,9 +75,10 @@ export const CATEGORY_TO_STYLE = {
   'Equity Precious Metals':     { style: 'Commodities',      confidence: 'review' },
   'Digital Assets':             { style: 'Other Alternatives', confidence: 'review' },
   'Energy Limited Partnership': { style: 'Midstream Energy', confidence: 'high' },
-  'Equity Energy':              { style: 'Midstream Energy', confidence: 'review' },
 
   // --- Sector equity (no dedicated bucket — treat as domestic large blend) --
+  // Midstream Energy is only for pipeline partnerships (advisor, 2026-12-22)
+  'Equity Energy':      { style: 'Domestic Large Blend', confidence: 'review' },
   'Technology':         { style: 'Domestic Large Blend', confidence: 'review' },
   'Health':             { style: 'Domestic Large Blend', confidence: 'review' },
   'Financial':          { style: 'Domestic Large Blend', confidence: 'review' },

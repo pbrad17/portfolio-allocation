@@ -143,8 +143,8 @@ export default function SummaryPanel() {
           </span>
           <div className="flex rounded border border-border overflow-hidden" role="group" aria-label="Summary view">
             {[
-              { key: 'standard', label: 'Standard', hint: 'Value is counted inside Domestic and International' },
               { key: 'model', label: 'Model', hint: 'Matches the allocation model grid: U.S. and International Value are their own asset classes' },
+              { key: 'condensed', label: 'Condensed', hint: 'Value is counted inside U.S. All Cap and International All Cap' },
             ].map(({ key, label, hint }) => (
               <button
                 key={key}

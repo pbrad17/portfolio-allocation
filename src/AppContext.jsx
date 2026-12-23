@@ -93,8 +93,8 @@ export function AppProvider({ children }) {
   });
   const [activeTab, setActiveTab] = useState('assumptions');
   const [showZeroRows, setShowZeroRows] = useState(false);
-  // 'standard' | 'model' (value as its own asset class) - see summarySections
-  const [summaryView, setSummaryView] = useState(() => localStorage.getItem('bp-summary-view') || 'standard');
+  // 'model' (value as its own asset class) | 'condensed' - see summarySections
+  const [summaryView, setSummaryView] = useState(() => (localStorage.getItem('bp-summary-view') === 'condensed' ? 'condensed' : 'model'));
   const [theme, setTheme] = useState(() => localStorage.getItem('bp-theme') || 'light');
   const [priceLoading, setPriceLoading] = useState(false);
   // Per-ticker live-quote freshness: { TICKER: { status, price?, date?, currency? } }.

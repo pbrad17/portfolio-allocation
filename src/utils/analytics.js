@@ -7,7 +7,7 @@
 
 import { getMarketValue, getPostValue, getRealizedGain, getPortfolioTotal } from './calculations';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
-import { NO_SYMBOL } from './ticker';
+import { NO_SYMBOL, isManagedAccount } from './ticker';
 
 const CASH_TICKER_RE = /^\$+$/;
 const isCashTicker = t => CASH_TICKER_RE.test(t || '');
@@ -86,7 +86,9 @@ export function summarizeDrift(driftRows) {
 //
 // Measured at the HOUSEHOLD level and on POST-trade values: the same ticker
 // held in four accounts is one economic exposure, and what matters is the
-// position the client ends up with, not the one they started with.
+// position the client ends up with, not the one they started with. A separately
+// managed account entered as one row holds many securities, so it is reported
+// apart from the single positions and never flagged.
 // ---------------------------------------------------------------------------
 
 export const DEFAULT_CONCENTRATION = { warn: 0.05, high: 0.10 };
@@ -100,12 +102,14 @@ export function getConcentration(accounts, thresholds = DEFAULT_CONCENTRATION) {
     for (const h of acct.holdings || []) {
       const ticker = h.ticker?.toUpperCase().trim();
       const value = getPostValue(h);
-      if (!ticker || value <= 0) continue;
+      if (value <= 0) continue;
       total += value;
+      const managedAccount = isManagedAccount(h);
+      if (!ticker && !managedAccount) continue;
       if (isCashTicker(ticker)) continue; // cash is not a concentration risk
-      const key = ticker === NO_SYMBOL ? `name:${h.securityName?.trim().toUpperCase()}` : ticker;
+      const key = !ticker || ticker === NO_SYMBOL ? `name:${h.securityName?.trim().toUpperCase()}` : ticker;
       const existing = byTicker.get(key) || {
-        key, ticker, name: h.securityName || '', style: h.style || '', value: 0, accounts: [],
+        key, ticker: ticker || '', name: h.securityName || '', style: h.style || '', managedAccount, value: 0, accounts: [],
       };
       existing.value += value;
       if (!existing.accounts.includes(acct.name)) existing.accounts.push(acct.name);
@@ -114,17 +118,19 @@ export function getConcentration(accounts, thresholds = DEFAULT_CONCENTRATION) {
     }
   }
 
-  const positions = [...byTicker.values()]
+  const all = [...byTicker.values()]
     .map(p => {
       const pct = total > 0 ? p.value / total : 0;
       return { ...p, pct, level: pct >= high ? 'high' : pct >= warn ? 'warn' : 'ok' };
     })
     .sort((a, b) => b.value - a.value);
 
+  const positions = all.filter(p => !p.managedAccount);
   const flagged = positions.filter(p => p.level !== 'ok');
   return {
     total,
     positions,
+    managedAccounts: all.filter(p => p.managedAccount),
     flagged,
     largest: positions[0] || null,
     // Share of the portfolio sitting in flagged positions
@@ -154,7 +160,7 @@ export function getWashSaleRisks(accounts, asOf) {
     const sheltered = isSheltered(acct);
     for (const h of acct.holdings || []) {
       const ticker = h.ticker?.toUpperCase().trim();
-      if (!ticker || isCashTicker(ticker)) continue;
+      if (!ticker || isCashTicker(ticker) || isManagedAccount(h)) continue;
       const change = h.proposedChange || 0;
 
       if (change < 0 && !sheltered) {

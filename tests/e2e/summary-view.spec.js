@@ -17,7 +17,7 @@ const SESSION = sessionJson({
   }],
 });
 
-test('the Summary switches between the standard and model views', async ({ page }) => {
+test('the Summary opens in the model view and switches to the condensed one', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await boot(page);
@@ -26,11 +26,8 @@ test('the Summary switches between the standard and model views', async ({ page 
   const cells = async name => page.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) }).innerText();
 
   await tab('Summary');
-  expect(await cells('International')).toContain('20.0%');
-  await expect(page.getByRole('cell', { name: 'U.S. All Cap Value', exact: true })).toHaveCount(0);
-
   const model = page.getByRole('button', { name: 'Model', exact: true });
-  await model.click();
+  const condensed = page.getByRole('button', { name: 'Condensed', exact: true });
   await expect(model).toHaveAttribute('aria-pressed', 'true');
   expect(await cells('U.S. All Cap Value')).toContain('$100\t');
   expect(await cells('International All Cap Value')).toContain('$50\t');
@@ -44,10 +41,23 @@ test('the Summary switches between the standard and model views', async ({ page 
   await tab('Positions');
   await expect(page.getByRole('cell', { name: 'U.S. All Cap Value', exact: true })).toBeVisible();
 
+  // same names, with value folded in
+  await tab('Summary');
+  await condensed.click();
+  expect(await cells('International All Cap')).toContain('20.0%');
+  expect(await cells('Global Intermediate Bonds')).toContain('20.0%');
+  await expect(page.getByRole('cell', { name: 'U.S. All Cap Value', exact: true })).toHaveCount(0);
+
   // remembered after a reload; no client data goes with it
   await page.reload();
   await tab('Summary');
+  await expect(condensed).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('bp-summary-view'))).toBe('condensed');
+
+  // 'standard' was saved for everyone by the old default, so it is not a choice
+  await page.evaluate(() => localStorage.setItem('bp-summary-view', 'standard'));
+  await page.reload();
+  await tab('Summary');
   await expect(model).toHaveAttribute('aria-pressed', 'true');
-  expect(await page.evaluate(() => localStorage.getItem('bp-summary-view'))).toBe('model');
   expect(errors).toEqual([]);
 });

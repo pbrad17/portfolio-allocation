@@ -336,6 +336,12 @@ export default function AnalysisPanel() {
             </tbody>
           </table>
         )}
+        {concentration.managedAccounts.length > 0 && (
+          <p className="text-xs text-text-primary/60 mt-3">
+            Not counted as single positions, because each separately managed account holds many securities:{' '}
+            {concentration.managedAccounts.map(p => `${p.name || p.ticker} ${formatCurrency(p.value)} (${formatPercent(p.pct)})`).join('; ')}.
+          </p>
+        )}
         {concentration.flagged.length === 0 && concentration.positions.length > 8 && (
           <p className="text-xs text-text-primary/40 mt-2">Showing the 8 largest positions.</p>
         )}
