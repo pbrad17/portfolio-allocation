@@ -16,9 +16,9 @@ test.describe('Analysis tab', () => {
     await goAnalysis(page);
     await expect(page.locator('h2:has-text("Portfolio Analysis")')).toBeVisible();
     // These phrases appear in both a card heading and the intro copy
-    await expect(page.locator('h3:has-text("Rebalancing tolerance")')).toBeVisible();
+    await expect(page.locator('h3:has-text("Rebalancing Tolerance")')).toBeVisible();
     await expect(page.locator('h3:has-text("Concentration")')).toBeVisible();
-    await expect(page.locator('h3:has-text("Projected income")')).toBeVisible();
+    await expect(page.locator('h3:has-text("Projected Income")')).toBeVisible();
 
     // A single all-equity position against a 75/25 target must breach
     await expect(page.locator('text=/sleeves outside tolerance/')).toBeVisible();
@@ -77,8 +77,8 @@ test.describe('Analysis tab', () => {
     await setNum(page, CHANGE(1), '4000');
 
     await goAnalysis(page);
-    await expect(page.locator('text=Wash-sale exposure in the proposed trades')).toBeVisible();
-    await expect(page.locator('text=Permanently disallowed')).toBeVisible();
+    await expect(page.locator('text=Wash-Sale Exposure in the Proposed Trades')).toBeVisible();
+    await expect(page.locator('text=Permanently Disallowed')).toBeVisible();
     await expect(page.locator('text=/Rev. Rul. 2008-5/')).toBeVisible();
   });
 
@@ -90,7 +90,7 @@ test.describe('Analysis tab', () => {
     await setNum(page, QTY(1), '1000');
 
     await goAnalysis(page);
-    await expect(page.locator('text=Asset location review')).toBeVisible();
+    await expect(page.locator('text=Asset Location Review')).toBeVisible();
     await expect(page.locator('text=/give up their tax exemption/')).toBeVisible();
   });
 });

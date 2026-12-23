@@ -109,7 +109,7 @@ export default function ColumnsPopover({ columns, hidden, reorderable = false, o
                         onClick={() => onMove(col.key, -1)}
                         disabled={movIdx === 0}
                         className="px-1.5 py-0.5 text-xs rounded border border-border hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-border disabled:hover:text-text-primary transition-colors"
-                        title="Move up"
+                        title="Move Up"
                       >
                         ▲
                       </button>
@@ -117,7 +117,7 @@ export default function ColumnsPopover({ columns, hidden, reorderable = false, o
                         onClick={() => onMove(col.key, 1)}
                         disabled={movIdx === movable.length - 1}
                         className="px-1.5 py-0.5 text-xs rounded border border-border hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-border disabled:hover:text-text-primary transition-colors"
-                        title="Move down"
+                        title="Move Down"
                       >
                         ▼
                       </button>

@@ -24,10 +24,10 @@ test('a Schwab Advisor Center export imports untouched', async ({ page }) => {
 test('a file that does not tie out is stopped for review', async ({ page }) => {
   await boot(page);
   await dropFiles(page, [file(SAC.replace('"$30,000.00"', '"$90,000.00"'))]);
-  await expect(page.locator('text=Check against the custodian file')).toBeVisible();
+  await expect(page.locator('text=Check Against the Custodian File')).toBeVisible();
   await expect(page.locator('text=/VTI came in at \\$30,000/')).toBeVisible();
-  await expect(page.locator('button:has-text("Replace all accounts")')).toHaveCount(0);
-  await page.click('button:has-text("Import anyway")');
+  await expect(page.locator('button:has-text("Replace All Accounts")')).toHaveCount(0);
+  await page.click('button:has-text("Import Anyway")');
   await page.click('nav button:has-text("Accounts")');
   await expect(page.locator(TICKER(1))).toHaveValue('VTI');
 });
@@ -39,7 +39,7 @@ test('replacing with a fresh export keeps a corrected style', async ({ page }) =
   await page.focus(STYLE(1)); // the list is built on use
   await page.selectOption(STYLE(1), 'Real Estate');
   await dropFiles(page, [file(SAC)]);
-  await page.click('button:has-text("Replace all accounts")');
+  await page.click('button:has-text("Replace All Accounts")');
   await expect(page.locator(QTY(1))).toHaveValue(/^100/);
   await expect(page.locator(STYLE(1))).toHaveValue('Real Estate');
 });
@@ -68,7 +68,7 @@ test('the Trades tab lists proposed changes and downloads them', async ({ page }
   await expect(row).toContainText('Sell');
   await expect(row).toContainText('≈ 50.00');
   await expect(row).toContainText('$5,000');
-  await expect(page.locator('text=Cash after $27,346')).toBeVisible();
+  await expect(page.locator('text=Cash After $27,346')).toBeVisible();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('text=Download trade list')]);
   expect(dl.suggestedFilename()).toMatch(/^Portfolio_Trades_.*\.csv$/);
 });

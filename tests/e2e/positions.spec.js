@@ -65,7 +65,7 @@ test.describe('Household Positions tab', () => {
     expect(cells[9]).toBe('$30,000');       // post value
 
     // Household is 30,000 of Apple + 5,000 of VTEB
-    await expect(stat(page, 'Household value')).toContainText('$35,000');
+    await expect(stat(page, 'Household Value')).toContainText('$35,000');
   });
 
   test('headline counts securities and the overlap between accounts', async ({ page }) => {
@@ -73,11 +73,11 @@ test.describe('Household Positions tab', () => {
     await load(page, APPLE_IN_TWO_ACCOUNTS);
     await goPositions(page);
 
-    const held = stat(page, 'Securities held');
+    const held = stat(page, 'Securities Held');
     await expect(held).toContainText('2');
     await expect(held).toContainText('3 positions across accounts');
 
-    await expect(stat(page, 'Held in more than one account')).toContainText('1');
+    await expect(stat(page, 'Held in More Than One Account')).toContainText('1');
   });
 
   test('expanding a position shows the account behind each lot', async ({ page }) => {
@@ -91,7 +91,7 @@ test.describe('Household Positions tab', () => {
     await expect(page.locator('text=Jay - Taxable Brokerage')).toBeVisible();
     await expect(page.locator('text=Angela - Rollover IRA')).toBeVisible();
     // The IRA lot is labelled as sheltered
-    await expect(page.locator('td:text-is("Tax-deferred")')).toBeVisible();
+    await expect(page.locator('td:text-is("Tax-Deferred")')).toBeVisible();
   });
 
   test('a missing cost basis is an em-dash, and partial basis is marked', async ({ page }) => {
@@ -115,7 +115,7 @@ test.describe('Household Positions tab', () => {
     await goPositions(page);
 
     await expect(row(page, 'VTEB')).toHaveCount(1);
-    await page.click('text=Only securities in more than one account');
+    await page.click('text=Only Securities in More Than One Account');
     await expect(row(page, 'VTEB')).toHaveCount(0);
     await expect(row(page, 'AAPL')).toHaveCount(1);
     await expect(page.locator('text=Showing 1 of 2')).toBeVisible();
@@ -172,7 +172,7 @@ test.describe('Household Positions tab', () => {
     await goPositions(page);
 
     const cells = await row(page, 'AAPL').locator('td').allInnerTexts();
-    expect(cells[6]).toBe('mixed');
+    expect(cells[6]).toBe('Mixed');
     // Each lot is still valued at its own price, so the total ties out
     expect(cells[7]).toBe('$35,000');
   });
@@ -194,9 +194,9 @@ test.describe('Household Positions tab', () => {
     ]));
     await goPositions(page);
 
-    await expect(stat(page, 'Cash across accounts')).toContainText('$8,000');
+    await expect(stat(page, 'Cash Across Accounts')).toContainText('$8,000');
     // Cash is a position here, but never the "largest holding" headline
-    await expect(stat(page, 'Largest holding')).toContainText('AAPL');
+    await expect(stat(page, 'Largest Holding')).toContainText('AAPL');
   });
 
   test('shows an empty state before any holdings exist', async ({ page }) => {

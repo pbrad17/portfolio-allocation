@@ -164,7 +164,7 @@ export default function ExpensesPanel() {
                 onClick={runFetch}
                 className="px-4 py-2 bg-steel-blue/30 border border-steel-blue text-text-primary text-sm rounded hover:bg-steel-blue/50 transition-colors"
               >
-                {cacheHasEntries ? 'Refresh expense ratios' : 'Fetch expense ratios'}
+                {cacheHasEntries ? 'Refresh Expense Ratios' : 'Fetch Expense Ratios'}
               </button>
             )}
             {uncheckedCount > 0 && !running && (
@@ -178,13 +178,13 @@ export default function ExpensesPanel() {
           {fundRows.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
               <StatCard
-                label="Fund assets analyzed"
+                label="Fund Assets Analyzed"
                 value={formatCurrency(totalFundValue)}
                 sub={`${fundRows.length} fund${fundRows.length === 1 ? '' : 's'} with expense data`}
               />
-              <StatCard label="Weighted avg expense ratio" value={weightedAvgDisplay} />
+              <StatCard label="Weighted Avg Expense Ratio" value={weightedAvgDisplay} />
               <StatCard
-                label="Estimated annual fund expenses"
+                label="Estimated Annual Fund Expenses"
                 value={formatCurrency(totalAnnualCost)}
               />
             </div>
@@ -239,7 +239,7 @@ export default function ExpensesPanel() {
           {noDataFunds.length > 0 && (
             <div className="mb-6">
               <h3 className="text-lg font-semibold text-accent mb-2 border-b border-steel-blue pb-1">
-                No expense data
+                No Expense Data
               </h3>
               <p className="text-xs text-steel-blue/80 mb-2">
                 These funds returned no expense ratio and are EXCLUDED from the totals and

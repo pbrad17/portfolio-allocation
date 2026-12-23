@@ -39,8 +39,8 @@ function LocationBar({ position }) {
   if (!(postValue > 0)) return <span className="text-text-primary/30">—</span>;
   const segments = [
     { key: 'taxable', label: 'Taxable', value: byTax.taxable, cls: 'bg-steel-blue' },
-    { key: 'deferred', label: 'Tax-deferred', value: byTax.deferred, cls: 'bg-accent' },
-    { key: 'free', label: 'Tax-free', value: byTax.free, cls: 'bg-positive' },
+    { key: 'deferred', label: 'Tax-Deferred', value: byTax.deferred, cls: 'bg-accent' },
+    { key: 'free', label: 'Tax-Free', value: byTax.free, cls: 'bg-positive' },
   ].filter(s => s.value > 0);
   const title = segments
     .map(s => `${s.label}: ${formatCurrency(s.value)} (${formatPercent(s.value / postValue)})`)
@@ -146,27 +146,27 @@ export default function PositionsPanel() {
       {/* Headline numbers */}
       <section className="bg-dark-bg rounded-lg border border-border p-4 flex flex-wrap gap-4">
         <Stat
-          label="Securities held"
+          label="Securities Held"
           value={data.securityCount}
           hint={`${data.positions.reduce((s, p) => s + p.lotCount, 0)} positions across accounts`}
         />
         <Stat
-          label="Held in more than one account"
+          label="Held in More Than One Account"
           value={data.multiAccountCount}
           hint={data.multiAccountCount === 0 ? 'No overlap between accounts' : 'Consolidated below'}
         />
         <Stat
-          label="Largest holding"
+          label="Largest Holding"
           value={data.largest ? `${data.largest.ticker || data.largest.name} ${formatPercent(data.largest.pct)}` : '—'}
           hint={data.largest ? formatCurrency(data.largest.postValue) : undefined}
         />
         <Stat
-          label="Cash across accounts"
+          label="Cash Across Accounts"
           value={formatCurrency(data.cashValue)}
           hint={data.total > 0 ? `${formatPercent(data.cashValue / data.total)} of household` : undefined}
         />
         <Stat
-          label="Household value"
+          label="Household Value"
           value={formatCurrency(data.total)}
           hint={assumptions.asOfDate ? `As of ${formatDate(assumptions.asOfDate)}` : undefined}
         />
@@ -178,7 +178,7 @@ export default function PositionsPanel() {
           type="search"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Filter by ticker, name, sleeve or account"
+          placeholder="Filter by Ticker, Name, Sleeve or Account"
           className="w-80 bg-input-teal/20 border border-border text-text-primary px-2 py-1 rounded text-sm focus:outline-none focus:border-accent"
         />
         <label className="flex items-center gap-1.5 text-xs text-text-primary/70">
@@ -187,7 +187,7 @@ export default function PositionsPanel() {
             checked={view.multiOnly}
             onChange={e => setView(v => ({ ...v, multiOnly: e.target.checked }))}
           />
-          Only securities in more than one account
+          Only Securities in More Than One Account
         </label>
         <span className="text-xs text-text-primary/40">
           Showing {rows.length} of {data.securityCount}
@@ -245,33 +245,33 @@ export default function PositionsPanel() {
                     </button>
                   </td>
                   <td className="px-2 py-1.5 font-medium">
-                    {p.ticker || <span className="text-text-primary/40 italic text-xs">no symbol</span>}
+                    {p.ticker || <span className="text-text-primary/40 italic text-xs">No Symbol</span>}
                   </td>
                   <td className="px-2 py-1.5 max-w-[260px] truncate" title={p.name}>
                     {p.name || <span className="text-text-primary/30">—</span>}
                     {p.isManagedAccount && (
-                      <span className="ml-1.5 text-[10px] text-steel-blue" title="Separately managed account: one row standing for many securities">managed account</span>
+                      <span className="ml-1.5 text-[10px] text-steel-blue" title="Separately managed account: one row standing for many securities">Managed Account</span>
                     )}
                     {p.excludedValue !== 0 && (
                       <span className="ml-1.5 text-[10px] text-steel-blue" title={`${formatCurrency(p.excludedValue)} is excluded from the allocation on the Summary`}>
-                        {p.excludedValue === p.postValue ? 'not in allocation' : 'partly not in allocation'}
+                        {p.excludedValue === p.postValue ? 'Not in Allocation' : 'Partly Not in Allocation'}
                       </span>
                     )}
                     {p.styleConflict && (
                       <ConflictChip
-                        label="style"
+                        label="Style"
                         title={`Styled differently in different accounts (${p.styleConflict.map(s => displayName(s)).join(' / ')}) — the Summary is splitting this security across sleeves until they agree`}
                       />
                     )}
                     {p.priceConflict && (
                       <ConflictChip
-                        label="price"
+                        label="Price"
                         title={`Different prices in different accounts (${p.priceConflict.map(v => '$' + formatPrice(v)).join(' / ')}) — one of them is probably stale`}
                       />
                     )}
                     {p.nameConflict && (
                       <ConflictChip
-                        label="name"
+                        label="Name"
                         title={`Different names on the same symbol (${p.nameConflict.join(' / ')})`}
                       />
                     )}
@@ -289,7 +289,7 @@ export default function PositionsPanel() {
                   <td className="px-2 py-1.5 text-right">{formatQuantity(p.quantity)}</td>
                   <td className="px-2 py-1.5 text-right text-text-primary/70">
                     {p.price == null
-                      ? <span className="text-accent" title={p.priceConflict.map(v => '$' + formatPrice(v)).join(' / ')}>mixed</span>
+                      ? <span className="text-accent" title={p.priceConflict.map(v => '$' + formatPrice(v)).join(' / ')}>Mixed</span>
                       : '$' + formatPrice(p.price)}
                   </td>
                   <td className="px-2 py-1.5 text-right">{formatCurrency(p.currentValue)}</td>
@@ -335,10 +335,10 @@ export default function PositionsPanel() {
                               <td className="px-2 py-1">
                                 {lot.accountName}
                                 {!lot.managed && (
-                                  <span className="ml-1 text-text-primary/40" title="Not managed — excluded from the Summary's Portfolio columns">(unmanaged)</span>
+                                  <span className="ml-1 text-text-primary/40" title="Not managed — excluded from the Summary's Portfolio columns">(Unmanaged)</span>
                                 )}
                                 {lot.excluded && (
-                                  <span className="ml-1 text-steel-blue" title="Excluded from the allocation on the Accounts tab">(not in allocation)</span>
+                                  <span className="ml-1 text-steel-blue" title="Excluded from the allocation on the Accounts tab">(Not in Allocation)</span>
                                 )}
                               </td>
                               <td className="px-2 py-1 text-text-primary/70">{lot.taxLabel}</td>
@@ -388,8 +388,8 @@ export default function PositionsPanel() {
         <p className="flex flex-wrap items-center gap-3">
           <span className="text-text-primary/60">Location:</span>
           <span className="flex items-center gap-1"><span className="w-3 h-2 rounded bg-steel-blue inline-block" /> Taxable</span>
-          <span className="flex items-center gap-1"><span className="w-3 h-2 rounded bg-accent inline-block" /> Tax-deferred</span>
-          <span className="flex items-center gap-1"><span className="w-3 h-2 rounded bg-positive inline-block" /> Tax-free</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-2 rounded bg-accent inline-block" /> Tax-Deferred</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-2 rounded bg-positive inline-block" /> Tax-Free</span>
         </p>
         <p>
           % Hhld is a share of post-trade household value ({formatCurrency(data.total)}), every account included.

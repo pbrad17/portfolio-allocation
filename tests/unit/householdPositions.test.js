@@ -162,7 +162,7 @@ describe('getHouseholdPositions — tax location', () => {
     const lots = positions[0].lots;
     const ira = lots.find(l => l.accountName === 'Angela - Rollover IRA');
     expect(ira.taxStatus).toBe('deferred');
-    expect(ira.taxLabel).toBe('Tax-deferred');
+    expect(ira.taxLabel).toBe('Tax-Deferred');
     expect(ira.sheltered).toBe(true);
   });
 });
@@ -363,7 +363,7 @@ describe('getHouseholdPositions — disclosure', () => {
     const { positions } = getHouseholdPositions([
       acct('A', [h({ ticker: 'CSX1', style: 'Custom: CSX1' })]),
     ]);
-    expect(positions[0].category).toBe('Custom security');
+    expect(positions[0].category).toBe('Custom Security');
   });
 
   it('ignores the blank placeholder row a new account starts with', () => {

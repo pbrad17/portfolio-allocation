@@ -181,7 +181,7 @@ export default function CapitalizationPanel() {
           <div className="flex rounded border border-border overflow-hidden">
             {[
               { key: 'managed', label: 'Managed' },
-              { key: 'all', label: 'All accounts' },
+              { key: 'all', label: 'All Accounts' },
             ].map(({ key, label }) => (
               <button
                 key={key}
@@ -203,7 +203,7 @@ export default function CapitalizationPanel() {
               onChange={e => setShowZeroRows(e.target.checked)}
               className="accent-accent"
             />
-            Show zero rows
+            Show Zero Rows
           </label>
           <ColumnsPopover
             columns={popoverColumns}

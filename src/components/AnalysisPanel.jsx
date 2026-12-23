@@ -64,7 +64,7 @@ function Badge({ status }) {
     ok: 'bg-positive/15 text-positive border-positive/40',
   };
   const label = {
-    'in-band': 'In band', overweight: 'Trim', underweight: 'Add',
+    'in-band': 'In Band', overweight: 'Trim', underweight: 'Add',
     high: 'High', warn: 'Watch', ok: 'OK',
   };
   return (
@@ -207,7 +207,7 @@ export default function AnalysisPanel() {
 
       {/* ---------------- Rebalancing tolerance ---------------- */}
       <Card
-        title="Rebalancing tolerance"
+        title="Rebalancing Tolerance"
         subtitle={
           driftSummary.total === 0
             ? 'No target sleeves to measure yet.'
@@ -237,7 +237,7 @@ export default function AnalysisPanel() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-header-bg text-xs">
-                {['Sleeve', 'Actual', 'Target', 'Drift', 'Band', '', 'Trade to target', 'Status'].map((h, i) => (
+                {['Sleeve', 'Actual', 'Target', 'Drift', 'Band', '', 'Trade to Target', 'Status'].map((h, i) => (
                   <th key={i} className={`px-2 py-1.5 font-medium text-text-primary/90 ${i === 0 || i === 5 ? 'text-left' : i === 7 ? 'text-center' : 'text-right'}`}>{h}</th>
                 ))}
               </tr>
@@ -270,7 +270,7 @@ export default function AnalysisPanel() {
       {/* ---------------- Wash sales ---------------- */}
       {washSales.length > 0 && (
         <Card
-          title="Wash-sale exposure in the proposed trades"
+          title="Wash-Sale Exposure in the Proposed Trades"
           subtitle="A loss is disallowed if substantially identical securities are acquired within 30 days either side of the sale."
           tone="alert"
         >
@@ -283,7 +283,7 @@ export default function AnalysisPanel() {
                   <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold uppercase ${
                     w.severity === 'permanent' ? 'bg-negative/15 text-negative border-negative/40' : 'bg-accent/15 text-accent border-accent/40'
                   }`}>
-                    {w.severity === 'permanent' ? 'Permanently disallowed' : 'Loss deferred'}
+                    {w.severity === 'permanent' ? 'Permanently Disallowed' : 'Loss Deferred'}
                   </span>
                 </div>
                 <div className="text-xs text-text-primary/60 mt-1">
@@ -318,7 +318,7 @@ export default function AnalysisPanel() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-header-bg text-xs">
-                {['Ticker', 'Security', 'Held in', 'Value', '% of household', 'Status'].map((h, i) => (
+                {['Ticker', 'Security', 'Held In', 'Value', '% of Household', 'Status'].map((h, i) => (
                   <th key={i} className={`px-2 py-1.5 font-medium text-text-primary/90 ${i > 2 ? 'text-right' : 'text-left'} ${i === 5 ? 'text-center' : ''}`}>{h}</th>
                 ))}
               </tr>
@@ -353,7 +353,7 @@ export default function AnalysisPanel() {
       {/* ---------------- Asset location ---------------- */}
       {assetLocation.length > 0 && (
         <Card
-          title="Asset location review"
+          title="Asset Location Review"
           subtitle="Which sleeves are sitting in the wrong kind of account for their tax character."
         >
           <div className="space-y-2">
@@ -376,7 +376,7 @@ export default function AnalysisPanel() {
 
       {/* ---------------- Income ---------------- */}
       <Card
-        title="Projected income"
+        title="Projected Income"
         subtitle="Trailing dividend yields from Yahoo Finance, applied to post-trade values."
         actions={
           <button
@@ -384,23 +384,23 @@ export default function AnalysisPanel() {
             disabled={fetchingYields}
             className="px-3 py-1 text-xs rounded border border-steel-blue bg-steel-blue/20 text-text-primary hover:bg-steel-blue/40 transition-colors disabled:opacity-50"
           >
-            {fetchingYields ? 'Fetching…' : 'Fetch yields'}
+            {fetchingYields ? 'Fetching…' : 'Fetch Yields'}
           </button>
         }
       >
         {yieldError && <p className="text-xs text-negative mb-2">Yield fetch failed: {yieldError}</p>}
         {income.coveredValue === 0 ? (
           <p className="text-sm text-text-primary/50">
-            No yield data yet — click <span className="text-text-primary">Fetch yields</span> to pull trailing
+            No yield data yet — click <span className="text-text-primary">Fetch Yields</span> to pull trailing
             dividend yields for the current holdings.
           </p>
         ) : (
           <>
             <div className="flex flex-wrap gap-4">
-              <Stat label="Projected annual income" value={formatCurrency(income.annualIncome)} tone="positive" />
-              <Stat label="Monthly average" value={formatCurrency(income.monthlyIncome)} />
+              <Stat label="Projected Annual Income" value={formatCurrency(income.annualIncome)} tone="positive" />
+              <Stat label="Monthly Average" value={formatCurrency(income.monthlyIncome)} />
               <Stat
-                label="Yield on covered assets"
+                label="Yield on Covered Assets"
                 value={income.yieldOnCovered != null ? formatPercent(income.yieldOnCovered) : '—'}
                 hint={`${formatPercent(income.coveragePct)} of holdings have yield data`}
               />
@@ -409,7 +409,7 @@ export default function AnalysisPanel() {
               <table className="w-full text-sm mt-3">
                 <thead>
                   <tr className="bg-header-bg text-xs">
-                    {['Ticker', 'Security', 'Value', 'Yield', 'Annual income'].map((h, i) => (
+                    {['Ticker', 'Security', 'Value', 'Yield', 'Annual Income'].map((h, i) => (
                       <th key={i} className={`px-2 py-1.5 font-medium text-text-primary/90 ${i > 1 ? 'text-right' : 'text-left'}`}>{h}</th>
                     ))}
                   </tr>

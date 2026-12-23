@@ -35,7 +35,7 @@ test.describe('account tax treatment', () => {
     await taxSelect(page).selectOption('deferred');
     await expect(page.locator('text=/Proposed sells realize/')).toHaveCount(0);
     await expect(page.locator('text=/realize.*no taxable gain/')).toBeVisible();
-    await expect(page.locator('text=Tax-deferred account')).toBeVisible();
+    await expect(page.locator('text=Tax-Deferred account')).toBeVisible();
   });
 
   test('tax treatment is inferred from the account name', async ({ page }) => {
@@ -78,7 +78,7 @@ test.describe('account tax treatment', () => {
     await taxSelect(page).selectOption('deferred');
 
     await page.click('button:has-text("Summary")');
-    await expect(page.locator('text=/Est. taxable gains realized/')).toBeVisible();
+    await expect(page.locator('text=/Est. Taxable Gains Realized/')).toBeVisible();
     await expect(page.locator('text=/realize.*no taxable gain/')).toBeVisible();
   });
 });

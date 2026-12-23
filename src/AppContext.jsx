@@ -390,11 +390,20 @@ export function AppProvider({ children }) {
     );
   }, []);
 
-  const addHolding = useCallback((accountId) => {
+  // Replaces every proposed change in the account; ids not listed go to zero
+  const setProposedChanges = useCallback((accountId, changes) => {
+    setAccounts(prev => prev.map(a => (a.id !== accountId ? a : {
+      ...a,
+      holdings: a.holdings.map(h => ({ ...h, proposedChange: changes[h.id] ?? 0 })),
+    })));
+  }, []);
+
+  const addHolding = useCallback((accountId, atTop = false) => {
     setAccounts(prev =>
       prev.map(a => {
         if (a.id !== accountId) return a;
-        return { ...a, holdings: [...a.holdings, createEmptyHolding()] };
+        const blank = createEmptyHolding();
+        return { ...a, holdings: atTop ? [blank, ...a.holdings] : [...a.holdings, blank] };
       })
     );
   }, []);
@@ -755,7 +764,7 @@ export function AppProvider({ children }) {
     theme, toggleTheme,
     addAccount, removeAccount, renameAccount, moveAccount, reorderAccount,
     setAccountTaxStatus,
-    updateHolding, addHolding, removeHolding, moveHolding, reorderHolding, toggleSweep,
+    updateHolding, setProposedChanges, addHolding, removeHolding, moveHolding, reorderHolding, toggleSweep,
     toggleManaged, sortHoldings,
     loadSession, importAccounts, sessionEpoch,
     priceLoading, refreshPrices,

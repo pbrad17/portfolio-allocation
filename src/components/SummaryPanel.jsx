@@ -141,7 +141,7 @@ export default function SummaryPanel() {
             {' | '}
             Overall: <span className="text-text-primary font-semibold">{formatCurrency(overallTotal)}</span>
           </span>
-          <div className="flex rounded border border-border overflow-hidden" role="group" aria-label="Summary view">
+          <div className="flex rounded border border-border overflow-hidden" role="group" aria-label="Summary View">
             {[
               { key: 'model', label: 'Model', hint: 'Matches the allocation model grid: U.S. and International Value are their own asset classes' },
               { key: 'condensed', label: 'Condensed', hint: 'Value is counted inside U.S. All Cap and International All Cap' },
@@ -168,7 +168,7 @@ export default function SummaryPanel() {
               onChange={e => setShowZeroRows(e.target.checked)}
               className="accent-accent"
             />
-            Show zero rows
+            Show Zero Rows
           </label>
           <ColumnsPopover
             columns={popoverColumns}
@@ -247,7 +247,7 @@ export default function SummaryPanel() {
             return (
               <div className="mt-3 bg-dark-bg border border-border rounded px-3 py-2 text-sm space-y-1">
                 <div>
-                  <span className="text-steel-blue">Unrealized gain/loss (household): </span>
+                  <span className="text-steel-blue">Unrealized Gain/Loss (Household): </span>
                   <span className={`font-semibold ${gains.unrealized > 0.005 ? 'text-positive' : gains.unrealized < -0.005 ? 'text-negative' : ''}`}>
                     {formatCurrency(gains.unrealized)}
                   </span>
@@ -259,7 +259,7 @@ export default function SummaryPanel() {
                 </div>
                 {(gains.sellCount > 0 || gains.sellsWithoutBasis > 0) && (
                   <div>
-                    <span className="text-steel-blue">Est. taxable gains realized by proposed trades: </span>
+                    <span className="text-steel-blue">Est. Taxable Gains Realized by Proposed Trades: </span>
                     <span className={`font-semibold ${tax.realized >= 0 ? 'text-positive' : 'text-negative'}`}>
                       {formatCurrency(tax.realized)}
                     </span>

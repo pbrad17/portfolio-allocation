@@ -63,7 +63,7 @@ function identify(holding) {
  */
 function categoryOf(style, view) {
   if (!style) return 'Unclassified';
-  if (style.startsWith(CUSTOM_PREFIX)) return 'Custom security';
+  if (style.startsWith(CUSTOM_PREFIX)) return 'Custom Security';
   const sleeve = sleeveOf(style) || 'Other Equity';
   return displayName(view === 'model' ? sleeve : VALUE_SLEEVES[sleeve] || sleeve, view);
 }

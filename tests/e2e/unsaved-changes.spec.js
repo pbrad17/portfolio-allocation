@@ -2,14 +2,14 @@ import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { boot, dropFiles, enterTicker, sessionJson, TICKER, QTY } from './helpers.js';
 
-const badge = page => page.locator('button', { hasText: /unsaved change/ });
-const client = page => page.locator('input[placeholder="Enter client name..."]');
+const badge = page => page.locator('button', { hasText: /Unsaved Change/ });
+const client = page => page.locator('input[placeholder="Enter Client Name..."]');
 
 test('counts edits and clears on Ctrl+S, including the field still being typed', async ({ page }) => {
   await boot(page);
   await expect(badge(page)).toHaveCount(0);
   await client(page).pressSequentially('Sample Client');
-  await expect(badge(page)).toHaveText('1 unsaved change');
+  await expect(badge(page)).toHaveText('1 Unsaved Change');
 
   await page.click('nav button:has-text("Accounts")');
   await enterTicker(page, TICKER(1), 'VTI');

@@ -153,6 +153,16 @@ scrollbars, and short transitions. **All motion sits behind
 rounded-lg` with `shadow-[var(--panel-shadow)]`. Nothing in the polish layer
 changes box sizes, which is what keeps the PDF out of scope.
 
+**Title Case** for titles, headings, buttons, labels, table headers and field
+prompts, in the app and the PDF ("Held in More Than One Account"); small joining
+words (in, to, or, and) stay lowercase. Sentences, notes and tooltips stay in
+sentence case. The advisor's top design preference, but not an absolute rule.
+
+Each account header has "+ Add Holding" (adds the row FIRST; the bottom button
+adds it last) and "Clear Trades" (this account only; confirms, then becomes
+"Undo Clear" until he leaves the account). In e2e tests pick `.first()` or
+`.last()`, since both add buttons share a name.
+
 ## Domain conventions (binding)
 
 - Classification confidence: 'high' / 'review' (amber unverified dot) /

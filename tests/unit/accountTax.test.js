@@ -83,8 +83,8 @@ describe('getTaxStatus / isSheltered', () => {
 
   it('labels each status', () => {
     expect(taxStatusLabel({ taxStatus: 'taxable' })).toBe('Taxable');
-    expect(taxStatusLabel({ taxStatus: 'deferred' })).toBe('Tax-deferred');
-    expect(taxStatusLabel({ taxStatus: 'free' })).toBe('Tax-free');
+    expect(taxStatusLabel({ taxStatus: 'deferred' })).toBe('Tax-Deferred');
+    expect(taxStatusLabel({ taxStatus: 'free' })).toBe('Tax-Free');
   });
 });
 

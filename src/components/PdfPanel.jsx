@@ -564,7 +564,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
             <View style={{ marginTop: 6, paddingHorizontal: 4 }} wrap={false}>
               {gains.positionsWithBasis > 0 && (
                 <Text style={{ fontSize: 7, color: c.steelBlue, marginBottom: 2 }}>
-                  Unrealized gain/loss: {formatCurrency(gains.unrealized)}
+                  Unrealized Gain/Loss: {formatCurrency(gains.unrealized)}
                   {gains.positionsWithoutBasis > 0
                     ? ` (cost basis entered on ${gains.positionsWithBasis} of ${gains.positionsWithBasis + gains.positionsWithoutBasis} positions)`
                     : ''}
@@ -672,14 +672,14 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
           </Text>
         </View>
         <View style={{ marginBottom: 12 }}>
-          {statLine('Securities held', `${positions.securityCount} (${lotCount} positions across accounts)`)}
-          {statLine('Held in more than one account', positions.multiAccountCount)}
-          {largest && statLine('Largest holding', `${largest.ticker || largest.name} ${formatPercent(largest.pct)} (${formatCurrency(largest.postValue)})`)}
-          {statLine('Cash across accounts', `${formatCurrency(positions.cashValue)}${positions.total > 0 ? ` (${formatPercent(positions.cashValue / positions.total)} of household)` : ''}`)}
-          {statLine('Household value', formatCurrency(positions.total))}
+          {statLine('Securities Held', `${positions.securityCount} (${lotCount} positions across accounts)`)}
+          {statLine('Held in More Than One Account', positions.multiAccountCount)}
+          {largest && statLine('Largest Holding', `${largest.ticker || largest.name} ${formatPercent(largest.pct)} (${formatCurrency(largest.postValue)})`)}
+          {statLine('Cash Across Accounts', `${formatCurrency(positions.cashValue)}${positions.total > 0 ? ` (${formatPercent(positions.cashValue / positions.total)} of household)` : ''}`)}
+          {statLine('Household Value', formatCurrency(positions.total))}
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 3 }}>
-          {[['taxable', 'Taxable'], ['deferred', 'Tax-deferred'], ['free', 'Tax-free']].map(([k, label]) => (
+          {[['taxable', 'Taxable'], ['deferred', 'Tax-Deferred'], ['free', 'Tax-Free']].map(([k, label]) => (
             <View key={k} style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 12 }}>
               <View style={{ width: 10, height: 5, backgroundColor: taxColors[k], marginRight: 4 }} />
               <Text style={{ fontSize: 7, color: c.steelBlue }}>{label}</Text>
@@ -759,9 +759,9 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
           <View>
             {/* Stat lines */}
             <View style={{ marginBottom: 12 }}>
-              {statLine('Fund assets analyzed', `${formatCurrency(totals.fundAssets)} (${funds.length} fund${funds.length === 1 ? '' : 's'} with expense data)`)}
-              {statLine('Weighted avg expense ratio', totals.weightedAvgDisplay)}
-              {statLine('Est. annual fund expenses', formatCurrency(totals.totalAnnualCost))}
+              {statLine('Fund Assets Analyzed', `${formatCurrency(totals.fundAssets)} (${funds.length} fund${funds.length === 1 ? '' : 's'} with expense data)`)}
+              {statLine('Weighted Avg Expense Ratio', totals.weightedAvgDisplay)}
+              {statLine('Est. Annual Fund Expenses', formatCurrency(totals.totalAnnualCost))}
             </View>
 
             {/* Fund table */}
@@ -985,14 +985,14 @@ export default function PdfPanel() {
           className="text-xs text-steel-blue hover:text-accent underline-offset-2 hover:underline transition-colors"
           title="Restore the shipped defaults for sections, columns and ordering"
         >
-          Reset to defaults
+          Reset to Defaults
         </button>
       </div>
 
       <div className="space-y-4 max-w-4xl">
         {/* Section selection */}
         <div className="bg-dark-bg rounded-lg p-4 border border-border">
-          <p className="text-sm text-steel-blue mb-3">Select sections to include in the report:</p>
+          <p className="text-sm text-steel-blue mb-3">Select Sections to Include in the Report:</p>
           <div className="space-y-2">
             {[
               { key: 'summary', label: 'Summary', desc: `Household rollup table + pie chart (${summaryView === 'model' ? 'Model' : 'Condensed'} view, set on the Summary tab)` },
@@ -1024,7 +1024,7 @@ export default function PdfPanel() {
           if (visibleOrder.length < 2) return null;
           return (
         <div className="bg-dark-bg rounded-lg p-4 border border-border">
-          <p className="text-sm text-steel-blue mb-3">Reorder sections in the PDF:</p>
+          <p className="text-sm text-steel-blue mb-3">Reorder Sections in the PDF:</p>
           <div className="space-y-1">
             {visibleOrder.map((key, visIdx) => {
               const labels = { summary: 'Summary', positions: 'Positions', capitalization: 'Capitalization', securities: 'Securities', expenses: 'Expenses' };
@@ -1059,7 +1059,7 @@ export default function PdfPanel() {
           <div className="flex gap-4 flex-wrap">
             {includeSections.summary && (
               <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
-                <p className="text-sm text-steel-blue mb-3">Select and reorder columns for Summary page:</p>
+                <p className="text-sm text-steel-blue mb-3">Select and Reorder Columns for Summary Page:</p>
                 <div className="space-y-1">
                   {summaryColOrder.map((key, idx) => {
                     const col = ALL_SUM_COLS.find(c => c.key === key);
@@ -1096,7 +1096,7 @@ export default function PdfPanel() {
             )}
             {(includeSections.securities || includeSections.positions) && (
               <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
-                <p className="text-sm text-steel-blue mb-3">Select columns for Positions and Securities pages:</p>
+                <p className="text-sm text-steel-blue mb-3">Select Columns for Positions and Securities Pages:</p>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { key: 'ticker', label: 'Ticker' },
@@ -1125,7 +1125,7 @@ export default function PdfPanel() {
             )}
             {includeSections.capitalization && (
               <div className="bg-dark-bg rounded-lg p-4 border border-border flex-1 min-w-[250px]">
-                <p className="text-sm text-steel-blue mb-3">Select columns for Capitalization page:</p>
+                <p className="text-sm text-steel-blue mb-3">Select Columns for Capitalization Page:</p>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { key: 'currentDollar', label: 'Current $' },
@@ -1172,7 +1172,7 @@ export default function PdfPanel() {
 
         <div className="text-xs text-text-primary/40">
           The report will include a cover header on the first page regardless of section selection.
-          These options are remembered on this browser between visits — use Reset to defaults to start over.
+          These options are remembered on this browser between visits — use Reset to Defaults to start over.
         </div>
       </div>
     </div>

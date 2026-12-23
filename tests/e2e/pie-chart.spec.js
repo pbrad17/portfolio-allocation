@@ -7,7 +7,7 @@ const walls = page => page.locator('#summary-pie-chart svg path[fill^="rgb"]');
 const tops = page => page.locator('#summary-pie-chart svg path[fill^="#"]');
 
 async function addHolding(page, row, ticker, qty) {
-  if (row > 1) await page.click('button:has-text("+ Add Holding")');
+  if (row > 1) await page.locator('button:has-text("+ Add Holding")').last().click();
   await enterTicker(page, TICKER(row), ticker);
   await setNum(page, QTY(row), String(qty));
 }

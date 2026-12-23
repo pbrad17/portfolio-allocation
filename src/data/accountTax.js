@@ -18,14 +18,14 @@ export const TAX_STATUSES = {
     note: 'Sells realize a reportable capital gain or loss.',
   },
   deferred: {
-    label: 'Tax-deferred',
+    label: 'Tax-Deferred',
     short: 'Deferred',
     sheltered: true,
     note: 'Traditional IRA / 401(k) style. Sells realize no current tax; distributions are taxed as ordinary income.',
   },
   free: {
-    label: 'Tax-free',
-    short: 'Tax-free',
+    label: 'Tax-Free',
+    short: 'Tax-Free',
     sheltered: true,
     note: 'Roth / HSA style. Qualified distributions are not taxed.',
   },

@@ -364,7 +364,7 @@ export default function SessionControls() {
           className="flex items-center gap-2 px-3 py-2 text-sm text-accent rounded border border-accent/40 hover:bg-accent/10 transition-colors whitespace-nowrap"
         >
           <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
-          {unsavedCount} unsaved change{unsavedCount === 1 ? '' : 's'}
+          {unsavedCount} Unsaved Change{unsavedCount === 1 ? '' : 's'}
         </button>
       )}
       <MenuButton
@@ -376,10 +376,10 @@ export default function SessionControls() {
           Session (.json)
         </MenuItem>
         <MenuItem onClick={handleExcelExport} disabled={busy} title="Formatted workbook — Summary sheet plus one sheet per account">
-          Excel workbook (.xlsx)
+          Excel Workbook (.xlsx)
         </MenuItem>
         <MenuItem onClick={handleCsvExport} title="One CSV file per account (Chrome may ask once to allow multiple downloads)">
-          CSV files — one per account
+          CSV Files — One per Account
         </MenuItem>
       </MenuButton>
 
@@ -409,7 +409,7 @@ export default function SessionControls() {
               <polyline points="7 10 12 15 17 10" />
               <line x1="12" y1="15" x2="12" y2="3" />
             </svg>
-            <p className="text-2xl font-bold text-accent">Drop to import</p>
+            <p className="text-2xl font-bold text-accent">Drop to Import</p>
             <p className="text-sm text-text-primary/70">
               <span className="text-text-primary font-medium">.json</span> session
               <span className="mx-2 opacity-40">·</span>
@@ -423,7 +423,7 @@ export default function SessionControls() {
       {pendingImport && (
         <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center" onClick={() => resolvePendingImport('cancel')}>
           <div className="bg-dark-bg border border-border rounded-lg p-6 max-w-md w-full mx-4 shadow-2xl" onClick={e => e.stopPropagation()}>
-            <h3 className="text-accent font-bold mb-2">Import {pendingImport.rowCount} holding{pendingImport.rowCount === 1 ? '' : 's'}</h3>
+            <h3 className="text-accent font-bold mb-2">Import {pendingImport.rowCount} Holding{pendingImport.rowCount === 1 ? '' : 's'}</h3>
             <p className="text-sm text-text-primary/70 mb-3">
               From <span className="text-text-primary">{pendingImport.fileName}</span>:
             </p>
@@ -434,7 +434,7 @@ export default function SessionControls() {
             </ul>
             {pendingImport.warnings.length > 0 && (
               <div className="mb-4 rounded border border-accent/50 bg-accent/10 px-3 py-2 text-sm">
-                <p className="font-semibold text-accent mb-1">Check against the custodian file</p>
+                <p className="font-semibold text-accent mb-1">Check Against the Custodian File</p>
                 <ul className="space-y-1 max-h-40 overflow-y-auto">
                   {pendingImport.warnings.map((w, i) => <li key={i}>{w}</li>)}
                 </ul>
@@ -455,13 +455,13 @@ export default function SessionControls() {
                 onClick={() => resolvePendingImport('replace')}
                 className="px-3 py-1.5 text-sm rounded border border-negative/60 text-negative hover:bg-negative/10 transition-colors"
               >
-                Replace all accounts
+                Replace All Accounts
               </button>}
               <button
                 onClick={() => resolvePendingImport('add')}
                 className="px-3 py-1.5 text-sm rounded bg-accent/80 border border-accent text-title-bg font-semibold hover:bg-accent transition-colors"
               >
-                {pendingImport.hasRealAccounts ? 'Add to existing' : 'Import anyway'}
+                {pendingImport.hasRealAccounts ? 'Add to Existing' : 'Import Anyway'}
               </button>
             </div>
           </div>

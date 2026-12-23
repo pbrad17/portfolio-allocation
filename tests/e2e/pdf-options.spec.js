@@ -17,8 +17,8 @@ test.describe('PDF report options persist', () => {
     const cb = label => page.locator('label')
       .filter({ hasText: new RegExp(`^${label}`) })
       .locator('input[type=checkbox]').first();
-    const sectionCb = i => listAfter(page, 'Select sections to include').locator('input[type=checkbox]').nth(i);
-    const sumRows = () => listAfter(page, 'Select and reorder columns for Summary page').locator('> div');
+    const sectionCb = i => listAfter(page, 'Select Sections to Include').locator('input[type=checkbox]').nth(i);
+    const sumRows = () => listAfter(page, 'Select and Reorder Columns for Summary Page').locator('> div');
     const sumLabels = async () => (await sumRows().allInnerTexts()).map(t => t.split('\n')[0].trim());
     const moveDown = row => sumRows().nth(row).locator('button').nth(1);
 
@@ -54,7 +54,7 @@ test.describe('PDF report options persist', () => {
     await expect(cb('Cost Basis')).toBeChecked();
     expect(await sumLabels()).toEqual(after);
 
-    await page.click('button:has-text("Reset to defaults")');
+    await page.click('button:has-text("Reset to Defaults")');
     await expect(sectionCb(2)).toBeChecked();
     await expect(sectionCb(4)).not.toBeChecked();
     await expect(cb('Cost Basis')).not.toBeChecked();

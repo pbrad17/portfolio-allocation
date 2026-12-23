@@ -210,13 +210,13 @@ export default function DatabasePanel() {
 
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <StatCard label="Built-in database" value={dbCount} sub="tickers" />
+        <StatCard label="Built-In Database" value={dbCount} sub="tickers" />
         <StatCard
-          label="Resolved securities"
+          label="Resolved Securities"
           value={resolvedEntries.length}
           sub={`${autoResolvedCount} auto-resolved / ${overrideEntries.length} overrides`}
         />
-        <StatCard label="Last full audit" value={formatTimestamp(lastAudit)} />
+        <StatCard label="Last Full Audit" value={formatTimestamp(lastAudit)} />
         <div className="flex flex-col justify-center gap-2">
           {running ? (
             <>
@@ -286,7 +286,7 @@ export default function DatabasePanel() {
                       </td>
                       <td className="px-3 py-1.5 whitespace-nowrap">
                         {accepted ? (
-                          <span className="text-positive text-xs font-semibold">Override saved</span>
+                          <span className="text-positive text-xs font-semibold">Override Saved</span>
                         ) : (
                           <div className="flex gap-2">
                             <button
@@ -294,14 +294,14 @@ export default function DatabasePanel() {
                               className="px-2 py-0.5 text-xs rounded border border-positive text-positive hover:bg-positive/10 transition-colors"
                               title="Store the live value as an override (wins over the built-in database)"
                             >
-                              Accept live
+                              Accept Live
                             </button>
                             <button
                               onClick={() => handleKeep(issue)}
                               className="px-2 py-0.5 text-xs rounded border border-steel-blue/40 text-steel-blue hover:bg-steel-blue/10 transition-colors"
                               title="Keep the current value and stop flagging this exact mismatch"
                             >
-                              Keep current
+                              Keep Current
                             </button>
                           </div>
                         )}

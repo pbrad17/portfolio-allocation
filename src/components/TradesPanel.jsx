@@ -20,7 +20,7 @@ function Stat({ label, value, hint }) {
 
 function Gain({ trade, sheltered }) {
   if (trade.side === 'buy') return null;
-  if (sheltered) return <span className="text-text-primary/50">Not taxable</span>;
+  if (sheltered) return <span className="text-text-primary/50">Not Taxable</span>;
   if (trade.gainUnknown) return <span title="No cost basis entered">{DASH}</span>;
   const { amount, term } = trade.gain;
   return (
@@ -42,7 +42,7 @@ function AccountTrades({ account }) {
           Sells {formatCurrency(account.sells)} · Buys {formatCurrency(account.buys)} ·{' '}
           {short
             ? <span className="text-negative font-semibold">Short {formatCurrency(-account.cashAfter)} of cash</span>
-            : <>Cash after {formatCurrency(account.cashAfter)}</>}
+            : <>Cash After {formatCurrency(account.cashAfter)}</>}
         </p>
       </div>
       <div className="overflow-x-auto">
@@ -55,14 +55,14 @@ function AccountTrades({ account }) {
               <th className={`${TH} text-right w-[13%]`}>Amount</th>
               <th className={`${TH} text-right w-[13%]`}>Shares</th>
               <th className={`${TH} text-right w-[10%]`}>Price</th>
-              <th className={`${TH} text-right w-[15%]`}>Est. gain</th>
+              <th className={`${TH} text-right w-[15%]`}>Est. Gain</th>
             </tr>
           </thead>
           <tbody>
             {account.trades.map(t => (
               <tr key={t.id} className="border-b border-border-light last:border-0">
                 <td className={`px-3 py-1.5 font-semibold ${t.side === 'sell' ? 'text-negative' : 'text-positive'}`}>
-                  {t.side === 'sell' ? (t.full ? 'Sell all' : 'Sell') : 'Buy'}
+                  {t.side === 'sell' ? (t.full ? 'Sell All' : 'Sell') : 'Buy'}
                 </td>
                 <td className="px-3 py-1.5 font-medium">{t.ticker || DASH}</td>
                 <td className="px-3 py-1.5">
@@ -125,16 +125,16 @@ export default function TradesPanel() {
           onClick={handleExport}
           className="px-4 py-2 bg-steel-blue/30 border border-steel-blue text-sm rounded hover:bg-steel-blue/50 transition-colors"
         >
-          Download trade list (.csv)
+          Download Trade List (.csv)
         </button>
       </div>
 
       <section className="bg-dark-bg rounded-lg border border-border p-4 flex flex-wrap gap-4">
         <Stat label="Orders" value={list.tradeCount} hint={`in ${list.accounts.length} account${list.accounts.length === 1 ? '' : 's'}`} />
-        <Stat label="Total sells" value={formatCurrency(list.sells)} />
-        <Stat label="Total buys" value={formatCurrency(list.buys)} />
+        <Stat label="Total Sells" value={formatCurrency(list.sells)} />
+        <Stat label="Total Buys" value={formatCurrency(list.buys)} />
         <Stat
-          label="Est. taxable gain"
+          label="Est. Taxable Gain"
           value={gains.sellCount > 0 ? formatCurrency(gains.realized) : '—'}
           hint={missingBasis > 0
             ? `${missingBasis} sell${missingBasis === 1 ? '' : 's'} missing cost basis, not included`

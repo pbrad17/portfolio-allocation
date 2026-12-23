@@ -46,7 +46,7 @@ test('loading a session carries nothing over from the last client', async ({ pag
   await load(page, sessionJson({ customSecurities: { MIX: { name: 'First client fund', allocations: { Domestic: 1 } } } }));
   await expect(page.locator('p', { hasText: 'Dropped Session Client' })).toBeVisible();
   await load(page, sessionJson({ assumptions: {}, customSecurities: undefined }));
-  await expect(page.locator('input[placeholder="Enter client name..."]')).toHaveValue('');
+  await expect(page.locator('input[placeholder="Enter Client Name..."]')).toHaveValue('');
   await tab(page, 'Accounts');
   await expect(page.locator('option', { hasText: 'First client fund' })).toHaveCount(0);
 });
@@ -64,7 +64,7 @@ test('the price bar only claims a date once held prices are live', async ({ page
   await page.click('button:has-text("Refresh Prices")');
   await expect(bar(page)).toContainText('No live price for VTI');
   await page.waitForTimeout(900);
-  await expect(page.locator('button', { hasText: /unsaved change/ })).toHaveCount(0);
+  await expect(page.locator('button', { hasText: /Unsaved Change/ })).toHaveCount(0);
 });
 
 test('a price in another currency is never used as dollars', async ({ page }) => {
@@ -107,7 +107,7 @@ test('removing an account or a filled-in row asks first', async ({ page }) => {
   page.on('dialog', d => { asked.push(d.message()); return answer ? d.accept() : d.dismiss(); });
 
   await page.click('button:has-text("Remove Account")');
-  await page.click('button[title="Remove holding"]');
+  await page.click('button[title="Remove Holding"]');
   await expect(page.locator(TICKER(1))).toHaveValue('VTI');
   await expect(page.getByText('2 accounts')).toBeVisible();
   expect(asked).toHaveLength(2);
@@ -115,9 +115,9 @@ test('removing an account or a filled-in row asks first', async ({ page }) => {
   expect(asked[1]).toContain('VTI');
 
   // An untouched row has nothing to lose
-  await page.click('button:has-text("+ Add Holding")');
-  await page.locator('button[title="Remove holding"]').nth(1).click();
-  await expect(page.locator('button[title="Remove holding"]')).toHaveCount(1);
+  await page.locator('button:has-text("+ Add Holding")').last().click();
+  await page.locator('button[title="Remove Holding"]').nth(1).click();
+  await expect(page.locator('button[title="Remove Holding"]')).toHaveCount(1);
   expect(asked).toHaveLength(2);
 
   answer = true;

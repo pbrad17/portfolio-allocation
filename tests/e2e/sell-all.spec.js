@@ -11,7 +11,7 @@ const load = async (page, account) => {
     content: sessionJson({ accounts: [{ id: 1, name: 'Trust', managed: true, ...account }] }) }]);
   await page.click('nav button:has-text("Accounts")');
 };
-const sellAll = (page, n) => page.locator(ROW(n)).getByRole('button', { name: /^Sell all/ });
+const sellAll = (page, n) => page.locator(ROW(n)).getByRole('button', { name: /^Sell All/ });
 
 test('Sell all proposes the full value as a sell, sweeps to cash, and undoes', async ({ page }) => {
   await load(page, { sweepToCash: true, holdings: [

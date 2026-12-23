@@ -146,7 +146,7 @@ function AppContent() {
           aria-hidden="true"
         />
         <span data-testid="price-status" title={prices.unpriced.join(', ') || undefined}>
-          {priceLoading ? 'Updating prices...' : priceMessage(prices)}
+          {priceLoading ? 'Updating Prices...' : priceMessage(prices)}
         </span>
         <button
           onClick={refreshPrices}

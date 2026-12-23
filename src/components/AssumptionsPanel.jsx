@@ -106,7 +106,7 @@ export default function AssumptionsPanel() {
             type="text"
             value={assumptions.clientName}
             onChange={e => update('clientName', e.target.value)}
-            placeholder="Enter client name..."
+            placeholder="Enter Client Name..."
             className="w-full bg-input-teal/20 border border-border text-text-primary px-3 py-2 rounded focus:outline-none focus:border-accent"
           />
         </div>
@@ -160,7 +160,7 @@ export default function AssumptionsPanel() {
                 value={newTicker}
                 onChange={e => setNewTicker(e.target.value.toUpperCase())}
                 onKeyDown={e => e.key === 'Enter' && handleAddCs()}
-                placeholder="Ticker symbol..."
+                placeholder="Ticker Symbol..."
                 className="w-32 bg-input-teal/20 border border-border text-text-primary px-3 py-1.5 rounded text-sm focus:outline-none focus:border-accent"
               />
               <button
@@ -187,7 +187,7 @@ export default function AssumptionsPanel() {
                       type="text"
                       value={cs.name}
                       onChange={e => updateCustomSecurity(ticker, { name: e.target.value })}
-                      placeholder="Security name..."
+                      placeholder="Security Name..."
                       className="flex-1 bg-input-teal/20 border border-border text-text-primary px-2 py-1 rounded text-sm focus:outline-none focus:border-accent"
                     />
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded ${isValid ? 'bg-positive/20 text-positive' : 'bg-negative/20 text-negative'}`}>
@@ -196,7 +196,7 @@ export default function AssumptionsPanel() {
                     <button
                       onClick={() => removeCustomSecurity(ticker)}
                       className="text-negative/70 hover:text-negative text-lg leading-none"
-                      title="Remove custom security"
+                      title="Remove Custom Security"
                     >
                       &times;
                     </button>

@@ -9,6 +9,7 @@ import {
 import { formatCurrency, formatPercent, parseAmount } from '../utils/formatting';
 import { isFetchableTicker } from '../utils/expenses';
 import { canonicalTicker } from '../utils/ticker';
+import { isCashTicker } from '../utils/householdPositions';
 import { getTaxStatus, isSheltered, taxStatusLabel, TAX_STATUSES, TAX_STATUS_OPTIONS } from '../data/accountTax';
 
 // Made once: building a formatter for each field is slow in a large account
@@ -162,7 +163,7 @@ function StyleSelect({ value, onChange, customSecurities }) {
       onFocus={load}
       className="w-44 bg-dark-bg border border-border text-text-primary px-1 py-1 rounded text-xs focus:outline-none focus:border-accent"
     >
-      <option value="">Select style...</option>
+      <option value="">Select Style...</option>
       {styles.map(s => (
         <option key={s.style} value={s.style} className="bg-dark-bg">{displayName(s.style)}</option>
       ))}
@@ -438,7 +439,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
           value={holding.securityName || ''}
           onChange={e => updateHolding(accountId, holding.id, 'securityName', e.target.value)}
           className="w-full bg-transparent border border-transparent text-text-primary/80 px-2 py-1 rounded text-sm hover:border-border focus:border-accent focus:bg-input-teal/20 focus:outline-none"
-          placeholder="Security name"
+          placeholder="Security Name"
         />
       </td>
       <td className="px-2 py-1">
@@ -512,7 +513,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
             {formatCurrency(unrealized)}
             {realized != null && (
               <span className="block text-[10px] text-text-primary/50 leading-tight">
-                sell: {formatCurrency(realized.amount)} {realized.term === true ? 'LT' : realized.term === false ? 'ST' : ''}
+                Sell: {formatCurrency(realized.amount)} {realized.term === true ? 'LT' : realized.term === false ? 'ST' : ''}
               </span>
             )}
           </span>
@@ -553,7 +554,7 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
                   : 'border-steel-blue/40 text-steel-blue hover:border-negative/50 hover:bg-negative/15 hover:text-negative'
               }`}
             >
-              Sell all
+              Sell All
             </button>
           )}
           <RowButton
@@ -579,20 +580,20 @@ function HoldingRow({ holding, accountId, accountTotal, isFirst, isLast, sweepOn
             onClick={() => moveHolding(accountId, holding.id, -1)}
             disabled={isFirst}
             tone="text-steel-blue hover:border-steel-blue/50 hover:bg-steel-blue/15"
-            title="Move up"
+            title="Move Up"
             icon={ICONS.up}
           />
           <RowButton
             onClick={() => moveHolding(accountId, holding.id, 1)}
             disabled={isLast}
             tone="text-steel-blue hover:border-steel-blue/50 hover:bg-steel-blue/15"
-            title="Move down"
+            title="Move Down"
             icon={ICONS.down}
           />
           <RowButton
             onClick={handleRemove}
             tone="text-negative hover:border-negative/50 hover:bg-negative/15"
-            title="Remove holding"
+            title="Remove Holding"
             icon={ICONS.remove}
           />
         </div>
@@ -607,7 +608,7 @@ const FIRST_ROWS = 30;
 function AccountTab({ account }) {
   // The rest of a large account follows right after, so switching feels instant
   const rowCount = useDeferredValue(account.holdings.length, FIRST_ROWS);
-  const { addHolding, renameAccount, removeAccount, accounts, toggleSweep, toggleManaged, sortHoldings, reorderHolding, setAccountTaxStatus, assumptions } = useAppContext();
+  const { addHolding, setProposedChanges, renameAccount, removeAccount, accounts, toggleSweep, toggleManaged, sortHoldings, reorderHolding, setAccountTaxStatus, assumptions } = useAppContext();
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(account.name);
   // Last sort applied via header click: { label, ascending } — indicator only;
@@ -616,6 +617,30 @@ function AccountTab({ account }) {
   // Row drag-and-drop state (indexes into account.holdings)
   const [dragIdx, setDragIdx] = useState(null);
   const [overIdx, setOverIdx] = useState(null);
+  const [clearedChanges, setClearedChanges] = useState(null); // for Undo Clear
+  const rowsRef = useRef(null);
+
+  const handleAddAtTop = () => {
+    addHolding(account.id, true);
+    requestAnimationFrame(() => rowsRef.current?.querySelector('input')?.focus());
+  };
+
+  const changed = account.holdings.filter(h => h.proposedChange);
+  const canUndoClear = !!clearedChanges && changed.length === 0;
+
+  const handleClearTrades = () => {
+    if (canUndoClear) {
+      setProposedChanges(account.id, clearedChanges);
+      setClearedChanges(null);
+      return;
+    }
+    // The cash row only offsets the trades, so it is not counted as one
+    const count = changed.filter(h => !isCashTicker(h.ticker)).length;
+    const what = count === 0 ? 'the proposed cash change' : count === 1 ? 'the 1 proposed trade' : `all ${count} proposed trades`;
+    if (!window.confirm(`Clear ${what} in ${account.name}?\n\nHoldings are not changed. You can undo this until you leave this account.`)) return;
+    setClearedChanges(Object.fromEntries(changed.map(h => [h.id, h.proposedChange])));
+    setProposedChanges(account.id, {});
+  };
 
   const handleSort = (col) => {
     if (!col.sort) return;
@@ -683,7 +708,7 @@ function AccountTab({ account }) {
             onChange={() => toggleSweep(account.id)}
             className="accent-accent"
           />
-          Sweep to cash
+          Sweep to Cash
         </label>
         <label
           className="flex items-center gap-1.5 text-sm text-text-primary/60 cursor-pointer"
@@ -712,10 +737,29 @@ function AccountTab({ account }) {
             ))}
           </select>
         </label>
+        <button
+          onClick={handleAddAtTop}
+          className="ml-auto px-3 py-1 bg-steel-blue/20 border border-steel-blue text-steel-blue text-sm rounded hover:bg-steel-blue/30 transition-colors"
+          title="Add a blank row at the top of this account"
+        >
+          + Add Holding
+        </button>
+        <button
+          onClick={handleClearTrades}
+          disabled={changed.length === 0 && !canUndoClear}
+          className={`px-3 py-1 text-sm rounded border transition-colors disabled:opacity-40 disabled:pointer-events-none ${
+            canUndoClear
+              ? 'border-accent bg-accent/15 text-accent hover:bg-accent/25'
+              : 'border-steel-blue/40 text-steel-blue hover:border-negative/50 hover:bg-negative/10 hover:text-negative'
+          }`}
+          title={canUndoClear ? 'Put the cleared trades back' : 'Set every proposed change in this account back to zero (asks first)'}
+        >
+          {canUndoClear ? 'Undo Clear' : 'Clear Trades'}
+        </button>
         {accounts.length > 1 && (
           <button
             onClick={handleRemoveAccount}
-            className="ml-auto px-2 py-1 rounded border border-transparent text-negative/70 hover:text-negative hover:border-negative/40 hover:bg-negative/10 text-sm transition-colors"
+            className="px-2 py-1 rounded border border-transparent text-negative/70 hover:text-negative hover:border-negative/40 hover:bg-negative/10 text-sm transition-colors"
             title="Remove this account and all of its holdings"
           >
             Remove Account
@@ -748,7 +792,7 @@ function AccountTab({ account }) {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={rowsRef}>
             {account.holdings.slice(0, rowCount).map((h, idx) => (
               <HoldingRow
                 key={h.id}
@@ -870,7 +914,7 @@ function AccountTab({ account }) {
 }
 
 export default function SecuritiesPanel() {
-  const { accounts, addAccount, moveAccount, reorderAccount } = useAppContext();
+  const { accounts, addAccount, moveAccount, reorderAccount, sessionEpoch } = useAppContext();
   const householdTotal = accounts.reduce((s, a) => s + getAccountTotal(a.holdings), 0);
   const [activeAccountId, setActiveAccountId] = useState(accounts[0]?.id);
   // Account-tab drag-and-drop state (indexes into accounts)
@@ -925,7 +969,7 @@ export default function SecuritiesPanel() {
               <button
                 onClick={() => moveAccount(a.id, -1)}
                 className="text-steel-blue/50 hover:text-steel-blue text-xs px-0.5"
-                title="Move account left"
+                title="Move Account Left"
               >
                 &#9664;
               </button>
@@ -968,7 +1012,7 @@ export default function SecuritiesPanel() {
               <button
                 onClick={() => moveAccount(a.id, 1)}
                 className="text-steel-blue/50 hover:text-steel-blue text-xs px-0.5"
-                title="Move account right"
+                title="Move Account Right"
               >
                 &#9654;
               </button>
@@ -985,7 +1029,7 @@ export default function SecuritiesPanel() {
         )}
       </div>
 
-      {activeAccount && <AccountTab key={activeAccount.id} account={activeAccount} />}
+      {activeAccount && <AccountTab key={`${sessionEpoch}-${activeAccount.id}`} account={activeAccount} />}
     </div>
   );
 }
