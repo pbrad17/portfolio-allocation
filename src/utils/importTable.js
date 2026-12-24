@@ -3,7 +3,7 @@
 // cell values (string | number | Date | exceljs rich objects).
 //
 // Responsibilities:
-//   - locate the header row anywhere in the first 10 rows (custodian files
+//   - locate the header row anywhere in the first 40 rows (custodian files
 //     open with preamble like "Positions for account ... as of ...")
 //   - map columns via header synonyms (Schwab and Fidelity layouts verified)
 //   - parse messy values ($1,234.56, (123.45) negatives, "--", "n/a")
@@ -171,10 +171,10 @@ function columnsOf(row) {
   return colMap;
 }
 
-// Locate the header row + column map within the first 10 rows.
+// Locate the header row + column map within the first 40 rows.
 // Returns { headerRowIndex, colMap } or null when no ticker column found.
 export function findHeaderRow(rows) {
-  const maxScan = Math.min(10, rows.length);
+  const maxScan = Math.min(40, rows.length);
   for (let r = 0; r < maxScan; r++) {
     const colMap = columnsOf(rows[r]);
     if (colMap.ticker != null) {
@@ -192,7 +192,7 @@ export function findHeaderRow(rows) {
 // holding nothing but the account's name.
 function stackedAccounts(rows, headerRows, defaultAccountName) {
   const sections = headerRows.map((headerRow, i) => {
-    const previous = Math.max(i > 0 ? headerRows[i - 1] : -1, headerRow - 10); // as far as findHeaderRow looks
+    const previous = Math.max(i > 0 ? headerRows[i - 1] : -1, headerRow - 10);
     let r = headerRow - 1;
     while (r > previous && !(rows[r] || []).some(cell => cellToText(cell).trim())) r--;
     const cells = r > previous ? rows[r].map(cell => cellToText(cell).trim()).filter(Boolean) : [];

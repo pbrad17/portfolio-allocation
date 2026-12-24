@@ -8,6 +8,7 @@ import { NO_SYMBOL } from '../utils/ticker';
 import { sessionProblem } from '../utils/sessionFile';
 import { useUnsavedChanges } from '../utils/useUnsavedChanges';
 import { matchAccounts, mergeHoldings } from '../utils/updateAccounts';
+import { exportAccountsToCsv, importFromCsv } from '../utils/csv';
 
 // Header controls: two dropdowns (Export / Import) instead of a growing row
 // of buttons. Holdings import accepts .xlsx AND .csv (routed by extension)
@@ -20,6 +21,12 @@ import { matchAccounts, mergeHoldings } from '../utils/updateAccounts';
 
 const SESSION_FILE_RE = /\.json$/i;
 const HOLDINGS_FILE_RE = /\.(xlsx|xlsm|csv)$/i;
+
+// The Excel code is too big to load with the page. Publishing an update removes
+// the old copy, so a page left open since then can no longer fetch it.
+const loadExcel = () => import('../utils/excel').catch(() => {
+  throw new Error('the Excel reader did not load, most likely because the app was updated since you opened this page. Export your session, refresh the page, load the session and try again. A .csv file works without refreshing.');
+});
 
 function MenuButton({ label, open, onToggle, children }) {
   return (
@@ -174,7 +181,7 @@ export default function SessionControls() {
     closeMenus();
     setBusy(true);
     try {
-      const { exportToExcel } = await import('../utils/excel');
+      const { exportToExcel } = await loadExcel();
       const buffer = await exportToExcel({ assumptions, accounts });
       download(
         new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
@@ -187,10 +194,9 @@ export default function SessionControls() {
     }
   };
 
-  const handleCsvExport = async () => {
+  const handleCsvExport = () => {
     closeMenus();
     try {
-      const { exportAccountsToCsv } = await import('../utils/csv');
       const files = exportAccountsToCsv({ assumptions, accounts });
       if (files.length === 0) {
         alert('No accounts with holdings to export.');
@@ -213,10 +219,9 @@ export default function SessionControls() {
   // { accounts, rowCount } (Excel additionally reports skippedSheets).
   const parseHoldingsFile = async (file) => {
     if (/\.csv$/i.test(file.name)) {
-      const { importFromCsv } = await import('../utils/csv');
       return importFromCsv(await file.text(), file.name);
     }
-    const { importFromExcel } = await import('../utils/excel');
+    const { importFromExcel } = await loadExcel();
     return importFromExcel(await file.arrayBuffer());
   };
 
@@ -231,12 +236,13 @@ export default function SessionControls() {
       const merged = { accounts: [], rowCount: 0, warnings: [] };
       const skippedSheets = [];
       const empty = [];
+      const failed = [];
       for (const file of files) {
         let result = null;
         try {
           result = await parseHoldingsFile(file);
         } catch (err) {
-          empty.push(`${file.name} (${err?.message || err})`);
+          failed.push(`${file.name} could not be read: ${err?.message || err}`);
           continue;
         }
         if (result?.accounts?.length > 0) {
@@ -250,8 +256,9 @@ export default function SessionControls() {
         }
       }
 
+      if (failed.length > 0) alert(failed.join('\n\n'));
       if (merged.accounts.length === 0) {
-        alert(
+        if (empty.length > 0) alert(
           'No holdings found. The importer needs a header row with a "Ticker", "Symbol", "Symbol/CUSIP" or "Security ID" column ' +
           '(plus columns like Quantity/Shares, Price, Cost Basis...). Schwab and Fidelity position ' +
           'exports are supported as-is.' +

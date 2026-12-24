@@ -28,6 +28,11 @@ describe('ticker column header', () => {
     expect(h.ticker).toBe('VTI');
   });
 
+  it('finds the header under a long block of account details', () => {
+    const above = Array.from({ length: 20 }, (_, i) => `"Detail ${i}","x"`);
+    expect(rows(load(...above, 'Symbol/CUSIP,Description,Quantity,Price', 'VTI,Vanguard Total,10,300'))).toHaveLength(1);
+  });
+
   it('still rejects a table with no ticker column', () => {
     expect(load('Description,Quantity,Price', 'Something,10,300')).toBeNull();
   });

@@ -3,6 +3,7 @@ import { useAppContext } from '../AppContext';
 import { getTradeList } from '../utils/tradeList';
 import { getGainSummary } from '../utils/calculations';
 import { ASSUMED_NOTE, termTag } from '../utils/gainTerms';
+import { exportTradesToCsv } from '../utils/csv';
 import { download } from '../utils/download';
 import { formatCurrency, formatDate, formatPrice, formatQuantity, outputFileName } from '../utils/formatting';
 
@@ -110,8 +111,7 @@ export default function TradesPanel() {
     );
   }
 
-  const handleExport = async () => {
-    const { exportTradesToCsv } = await import('../utils/csv');
+  const handleExport = () => {
     download(new Blob([exportTradesToCsv(list)], { type: 'text/csv' }), outputFileName(assumptions.clientName, 'Trade List', 'csv'));
   };
 

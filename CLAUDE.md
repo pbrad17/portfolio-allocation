@@ -129,9 +129,9 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   names accounts by Registration plus last four digits; its cut-off security names give way to TICKER_DB's.
   Fidelity core cash (a `**` or `(c)` mark, or FDRXX / SPAXX / FZFXX / FCASH in that file) becomes `$$$$`: it is spent
   directly, while SWVXX, SNSXX and the like must be sold and stay funds (advisor, 2026-12-23).
-  `csv.js` (no exceljs in its graph — keep it that way; its
-  chunk is 1.7kB vs excel's 940kB) and `excel.js` build on it. Both are
-  dynamic imports from `SessionControls.jsx` (Export ▾ / Import ▾ dropdowns,
+  `csv.js` (no exceljs in its graph — keep it that way) loads with the page; `excel.js` (940kB) is a
+  dynamic import. A deploy deletes the old version's chunks, so a page left open can never fetch one again:
+  keep anything he needs mid-session out of dynamic imports, and report a failed load as `loadExcel` does. `SessionControls.jsx` (Export ▾ / Import ▾ dropdowns,
   Add-vs-Replace modal). `SessionControls` also owns the app-wide file-drop
   overlay: window drag listeners gated on `dataTransfer.types` containing
   'Files' (so row/tab reorder DnD is untouched), an enter/leave depth counter,
