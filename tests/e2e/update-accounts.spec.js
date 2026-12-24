@@ -15,6 +15,7 @@ test('a fresh export updates its account and keeps the work done there', async (
   // The live price differs from the file's: Sell All has to follow it
   await boot(page, { quotes: { VTI: { price: 312, currency: 'USD', name: 'My VTI' } } });
   await dropFiles(page, [{ name: 's.json', mime: 'application/json', content: session }]);
+  await expect(page.getByText('Dropped Session Client |')).toBeVisible();
   await dropFiles(page, [{ name: 'positions.csv', mime: 'text/csv', content: csv }]);
 
   await expect(page.getByLabel('Account to update from Trust ...561')).toHaveValue('1');
@@ -43,6 +44,7 @@ test('a fresh export updates its account and keeps the work done there', async (
 test('the suggested account can be changed to a new one', async ({ page }) => {
   await boot(page);
   await dropFiles(page, [{ name: 's.json', mime: 'application/json', content: session }]);
+  await expect(page.getByText('Dropped Session Client |')).toBeVisible();
   await dropFiles(page, [{ name: 'positions.csv', mime: 'text/csv', content: csv }]);
   await page.getByLabel('Account to update from Trust ...561').selectOption({ label: 'Add as a New Account' });
   await expect(page.locator('button:has-text("Update 1 Account")')).toHaveCount(0);
@@ -55,6 +57,7 @@ test('the suggested account can be changed to a new one', async ({ page }) => {
 test('a file dropped on an account updates that account, whatever the file says', async ({ page }) => {
   await boot(page);
   await dropFiles(page, [{ name: 's.json', mime: 'application/json', content: session }]);
+  await expect(page.getByText('Dropped Session Client |')).toBeVisible();
   await dropFiles(page, [{ name: 'positions.csv', mime: 'text/csv', content: csv }], { onAccount: 'Jay - IRA' });
   await expect(page.getByLabel('Account to update from Trust ...561')).toHaveValue('2');
   await expect(page.getByText('Not in the file, will be removed: VXUS')).toBeVisible();
@@ -64,6 +67,7 @@ test('a file dropped on an account updates that account, whatever the file says'
 test('a full account number is used for matching and never saved', async ({ page }) => {
   await boot(page);
   await dropFiles(page, [{ name: 's.json', mime: 'application/json', content: session }]);
+  await expect(page.getByText('Dropped Session Client |')).toBeVisible();
   const content = ['Account 99993886', 'Symbol,Quantity,Price', 'VXUS,6,61'].join('\n');
   await dropFiles(page, [{ name: 'positions.csv', mime: 'text/csv', content }]);
   await page.click('button:has-text("Update 1 Account")');
