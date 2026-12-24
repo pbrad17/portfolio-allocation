@@ -208,6 +208,14 @@ adds it last) and "Clear Trades" (this account only; confirms, then becomes
 "Undo Clear" until he leaves the account). In e2e tests pick `.first()` or
 `.last()`, since both add buttons share a name.
 
+**Book Trades** (account header, this account only; `utils/bookTrades.js` + `BookTradesDialog.jsx`): once the trading
+team has placed the proposed trades, a window lists them with editable quantity and price and a tick per trade, then
+books them: shares added or removed, a position sold in full removed, cash moved (a `$$$$` row is added if missing),
+basis by average cost (unknown stays unknown), today as the purchase date of a new position only. A buy typed on a new row joins the row of that ticker already held
+(advisor, 2026-12-24), unless that row is being sold or only one of them is excluded. The holding keeps its
+live price; the fill price sets cash and basis. Unticked trades stay proposed. "Undo Booking" lasts until a holding is
+edited or he leaves the account. Importing a file that already has the trades and then booking counts them twice.
+
 ## Domain conventions (binding)
 
 - **Morningstar is the only source for styles and asset classes; Yahoo Finance is the source for prices**

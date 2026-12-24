@@ -8,63 +8,16 @@ import {
   getMarketValue, getPostValue, getAccountTotal,
   getUnrealizedGain, getRealizedGain, getGainSummary, hasKnownBasis, isLongTerm,
 } from '../utils/calculations';
-import { formatCurrency, formatPercent, parseAmount } from '../utils/formatting';
+import { formatCurrency, formatPercent, todayIso } from '../utils/formatting';
 import { termSplit, termTag } from '../utils/gainTerms';
 import NoteField from './NoteField';
+import NumericInput from './NumericInput';
+import BookTradesDialog from './BookTradesDialog';
+import { bookTrades, sameHoldings, unbookTrades } from '../utils/bookTrades';
 import { isFetchableTicker } from '../utils/expenses';
 import { canonicalTicker } from '../utils/ticker';
 import { isCashTicker } from '../utils/householdPositions';
 import { getTaxStatus, isSheltered, taxStatusLabel, TAX_STATUSES, TAX_STATUS_OPTIONS } from '../data/accountTax';
-
-// Made once: building a formatter for each field is slow in a large account
-const TWO_DECIMALS = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-function formatWithCommas(value) {
-  if (value === 0 || value === '' || value == null) return '';
-  const num = typeof value === 'string' ? parseFloat(value) : value;
-  if (isNaN(num)) return '';
-  return TWO_DECIMALS.format(num);
-}
-
-function NumericInput({ value, onChange, className, placeholder }) {
-  const [editing, setEditing] = useState(false);
-  const [raw, setRaw] = useState('');
-  const inputRef = useRef(null);
-
-  const handleFocus = () => {
-    setEditing(true);
-    setRaw(value ? String(value) : '');
-  };
-
-  const handleChange = (e) => {
-    setRaw(e.target.value);
-  };
-
-  const handleBlur = () => {
-    setEditing(false);
-    const parsed = parseAmount(raw);
-    if (parsed != null) onChange(parsed); // unreadable text leaves the old value
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') inputRef.current?.blur();
-  };
-
-  return (
-    <input
-      ref={inputRef}
-      type="text"
-      inputMode="decimal"
-      value={editing ? raw : formatWithCommas(value)}
-      onFocus={handleFocus}
-      onChange={handleChange}
-      onBlur={handleBlur}
-      onKeyDown={handleKeyDown}
-      className={className}
-      placeholder={placeholder}
-    />
-  );
-}
 
 // Pixel widths sized to the original compact inputs; Security Name (no width)
 // absorbs the remaining table width. First column is the drag handle.
@@ -635,7 +588,7 @@ const FIRST_ROWS = 30;
 function AccountTab({ account }) {
   // The rest of a large account follows right after, so switching feels instant
   const rowCount = useDeferredValue(account.holdings.length, FIRST_ROWS);
-  const { addHolding, setProposedChanges, renameAccount, removeAccount, accounts, toggleSweep, toggleManaged, sortHoldings, reorderHolding, setAccountTaxStatus, assumptions } = useAppContext();
+  const { addHolding, setHoldings, setProposedChanges, renameAccount, removeAccount, accounts, toggleSweep, toggleManaged, sortHoldings, reorderHolding, setAccountTaxStatus, assumptions } = useAppContext();
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(account.name);
   // Last sort applied via header click: { label, ascending } — indicator only;
@@ -645,6 +598,8 @@ function AccountTab({ account }) {
   const [dragIdx, setDragIdx] = useState(null);
   const [overIdx, setOverIdx] = useState(null);
   const [clearedChanges, setClearedChanges] = useState(null); // for Undo Clear
+  const [booking, setBooking] = useState(false); // the Book Trades window
+  const [booked, setBooked] = useState(null); // { before, after }, for Undo Booking
   const rowsRef = useRef(null);
 
   const handleAddAtTop = () => {
@@ -653,6 +608,8 @@ function AccountTab({ account }) {
   };
 
   const changed = account.holdings.filter(h => h.proposedChange);
+  const trades = changed.filter(h => !isCashTicker(h.ticker));
+  const canUndoBooking = !!booked && sameHoldings(booked.after, account.holdings);
   const canUndoClear = !!clearedChanges && changed.length === 0;
 
   const handleClearTrades = () => {
@@ -662,11 +619,24 @@ function AccountTab({ account }) {
       return;
     }
     // The cash row only offsets the trades, so it is not counted as one
-    const count = changed.filter(h => !isCashTicker(h.ticker)).length;
+    const count = trades.length;
     const what = count === 0 ? 'the proposed cash change' : count === 1 ? 'the 1 proposed trade' : `all ${count} proposed trades`;
     if (!window.confirm(`Clear ${what} in ${account.name}?\n\nHoldings are not changed. You can undo this until you leave this account.`)) return;
     setClearedChanges(Object.fromEntries(changed.map(h => [h.id, h.proposedChange])));
     setProposedChanges(account.id, {});
+  };
+
+  const handleBook = (fills) => {
+    const after = bookTrades(account.holdings, fills, { sweep: account.sweepToCash, today: todayIso() });
+    setHoldings(account.id, after);
+    setBooked({ before: account.holdings, after });
+    setClearedChanges(null); // they belong to the holdings before booking
+    setBooking(false);
+  };
+
+  const handleUndoBooking = () => {
+    setHoldings(account.id, unbookTrades(booked.before, account.holdings));
+    setBooked(null);
   };
 
   const handleSort = (col) => {
@@ -771,6 +741,25 @@ function AccountTab({ account }) {
         >
           + Add Holding
         </button>
+        {canUndoBooking && (
+          <button
+            onClick={handleUndoBooking}
+            className="px-3 py-1 text-sm rounded border border-accent bg-accent/15 text-accent hover:bg-accent/25 transition-colors"
+            title="Put the holdings, cash and proposed trades back as they were before booking"
+          >
+            Undo Booking
+          </button>
+        )}
+        {(trades.length > 0 || !canUndoBooking) && (
+          <button
+            onClick={() => setBooking(true)}
+            disabled={trades.length === 0}
+            className="px-3 py-1 text-sm rounded border border-steel-blue/40 text-steel-blue hover:border-accent/60 hover:bg-accent/10 hover:text-accent transition-colors disabled:opacity-40 disabled:pointer-events-none"
+            title="After the trades are placed: add and remove the shares and move the cash (shows you first)"
+          >
+            Book Trades
+          </button>
+        )}
         <button
           onClick={handleClearTrades}
           disabled={changed.length === 0 && !canUndoClear}
@@ -793,6 +782,8 @@ function AccountTab({ account }) {
           </button>
         )}
       </div>
+
+      {booking && <BookTradesDialog account={account} onBook={handleBook} onCancel={() => setBooking(false)} />}
 
       {/* Holdings table */}
       <div className="overflow-x-auto">

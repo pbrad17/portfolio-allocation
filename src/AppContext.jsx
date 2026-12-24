@@ -409,6 +409,14 @@ export function AppProvider({ children }) {
     })));
   }, []);
 
+  // Replaces the account's rows; one without an id (a new cash row) is given one
+  const setHoldings = useCallback((accountId, holdings) => {
+    setAccounts(prev => prev.map(a => (a.id !== accountId ? a : {
+      ...a,
+      holdings: holdings.map(h => (h.id ? h : { ...h, id: holdingIdCounter++ })),
+    })));
+  }, []);
+
   const updateStockStyles = useCallback((outdated) => {
     const current = Object.fromEntries(outdated.map(o => [o.ticker, o.to]));
     setAccounts(prev => prev.map(a => ({
@@ -797,7 +805,7 @@ export function AppProvider({ children }) {
     addAccount, removeAccount, renameAccount, moveAccount, reorderAccount,
     setAccountTaxStatus,
     updateStockStyles, stylesKept, setStylesKept,
-    updateHolding, orderExcluded, setProposedChanges, addHolding, removeHolding, moveHolding, reorderHolding, toggleSweep,
+    updateHolding, orderExcluded, setHoldings, setProposedChanges, addHolding, removeHolding, moveHolding, reorderHolding, toggleSweep,
     toggleManaged, sortHoldings,
     loadSession, importAccounts, sessionEpoch,
     priceLoading, refreshPrices,
