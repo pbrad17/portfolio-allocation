@@ -191,6 +191,7 @@ const NAME_RULES = [
   { re: /(intermediate|long)[ -]?(term|duration)?[ -]?(bond|fixed income|treasury|government|corporate)|(core|total|aggregate|corporate|government|investment[ -]?grade|securitized) (bond|fixed income)|bond (fund|etf|index|market)/i, style: 'Investment Grade' },
   { re: /real estate|\breit\b/i,                                    style: 'Real Estate' },
   { re: /commodit|\bgold\b|\bsilver\b|precious metals/i,            style: 'Commodities' },
+  { re: /private equity/i,                                          style: 'Private Equity' },
   { re: /covered call|buffer|hedged equity|managed futures|market neutral|mkt netrl|long[ -\/]?short|merger|arbitrage|defined outcome/i, style: 'Hedge Funds' },
   { re: /\bmlp\b|midstream|energy infrastructure/i,                 style: 'Midstream Energy' },
   // Single-country funds; Georgia is left out because it is also a US state

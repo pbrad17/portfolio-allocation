@@ -54,6 +54,11 @@ describe('Schwab "NO NUMBER" private investments', () => {
     expect(imported('FUND TWO LLC')).toMatchObject({ securityName: 'FUND TWO LLC', style: 'Other Alternatives' });
   });
 
+  it('is Private Equity when the name says so', () => {
+    expect(imported('XYZ PRIVATE EQUITY FUND IV LP').style).toBe('Private Equity');
+    expect(imported('XYZ PRIVATE CREDIT FUND LP').style).toBe('Other Alternatives');
+  });
+
   it('still keeps the style given to the same one', () => {
     expect(imported('Fund One LLC').style).toBe('Hedge Funds');
   });

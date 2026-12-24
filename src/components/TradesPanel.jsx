@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useAppContext } from '../AppContext';
-import { getTradeList } from '../utils/tradeList';
+import { cashLine, getTradeList } from '../utils/tradeList';
 import { getGainSummary } from '../utils/calculations';
 import { ASSUMED_NOTE, termTag } from '../utils/gainTerms';
 import { exportTradesToCsv } from '../utils/csv';
@@ -33,7 +33,7 @@ function Gain({ trade, sheltered }) {
 }
 
 function AccountTrades({ account, trades }) {
-  const short = account.cashAfter < -1;
+  const { short, text } = cashLine(account);
   return (
     <section className="bg-dark-bg rounded-lg border border-border shadow-[var(--panel-shadow)] overflow-hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-4 py-3">
@@ -42,9 +42,7 @@ function AccountTrades({ account, trades }) {
         </h3>
         <p className="text-sm text-text-primary/70 tabular-nums">
           Sells {formatCurrency(account.sells)} · Buys {formatCurrency(account.buys)} ·{' '}
-          {short
-            ? <span className="text-negative font-semibold">Short {formatCurrency(-account.cashAfter)} of cash</span>
-            : <>Cash After {formatCurrency(account.cashAfter)}</>}
+          <span className={short ? 'text-negative font-semibold' : ''}>{text}</span>
         </p>
       </div>
       <div className="overflow-x-auto">

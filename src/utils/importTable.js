@@ -15,7 +15,7 @@
 import { TICKER_DB } from '../data/tickerDb';
 import { formatCurrency } from './formatting';
 import { properName } from './properName';
-import { canonicalTicker } from './ticker';
+import { canonicalTicker, isOption } from './ticker';
 import { canonicalStyle } from '../data/styleMapping';
 
 // Header synonyms, matched case-insensitively after trimming.
@@ -78,8 +78,10 @@ function agrees(a, b, tolerance = 0.005) {
 
 // Turn the custodian's quantity / price / value into the quantity and price
 // this app stores, where value is always quantity x price.
-function normalizeAmounts(quantity, price, value, isCash) {
+function normalizeAmounts(quantity, price, value, isCash, perContract) {
   if (!value || agrees(quantity * price, value)) return { quantity, price };
+  // An option is quoted per share but held in contracts of 100
+  if (perContract && Math.abs(quantity * price * 100 - value) < Math.abs(quantity * price - value)) return { quantity, price: price * 100 };
   // Bonds are quoted per $100 of face, so 50,000 face at 101.50 is stored as
   // 500 units. The 5% leaves room for accrued interest in the custodian value.
   if (agrees((quantity * price) / 100, value, 0.05)) return { quantity: quantity / 100, price };
@@ -291,13 +293,18 @@ export function tableToAccounts(rows, defaultAccountName) {
     if (!style && /\bmoney market\b/i.test(securityName)) style = 'Cash';
 
     const amounts = normalizeAmounts(
-      parseNumberCell(get('quantity')), parseNumberCell(get('price')), marketValue, style === 'Cash');
+      parseNumberCell(get('quantity')), parseNumberCell(get('price')), marketValue, style === 'Cash', isOption(rawTicker));
     const costBasis = coreCash ? 0 : parseNumberCell(get('costBasis'));
     const faceAmount = !ownExport && !marketValue && isFaceAmount(rawTicker, amounts.quantity, amounts.price, costBasis);
     if (faceAmount) amounts.quantity /= 100;
+    const assumedOption = !ownExport && !marketValue && isOption(rawTicker) && amounts.quantity * amounts.price !== 0;
+    if (assumedOption) amounts.price *= 100;
     const value = amounts.quantity * amounts.price;
     if (faceAmount) {
       warnings.push(`${rawTicker} has no market value in the file. It was read as a bond priced per $100 of face, worth ${formatCurrency(value)}.`);
+    }
+    if (assumedOption) {
+      warnings.push(`${rawTicker} has no market value in the file. It was read as an option on 100 shares per contract, worth ${formatCurrency(value)}.`);
     }
     importedValue += value;
     if (marketValue && !agrees(value, marketValue, amounts.quantity === parseNumberCell(get('quantity')) ? 0.005 : 0.05)) {

@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useRef } f
 import { TICKER_DB } from './data/tickerDb';
 import { nameSimilarity, SIMILARITY_THRESHOLD } from './utils/nameSimilarity';
 import { findSessionHolding, classifyImported, carryExclusions, correctStyle, refreshLookup, repairPrivateNames } from './utils/sessionLookup';
+import { isListed } from './utils/calculations';
 import { todayIso } from './utils/formatting';
 import { keepFullSell, mergeHoldings } from './utils/updateAccounts';
 import { isUsdQuote } from './utils/priceStatus';
@@ -549,7 +550,7 @@ export function AppProvider({ children }) {
 
   // Insert imported accounts (from Excel/CSV). mode 'replace' clears the
   // Accounts tab first; mode 'add' appends, silently dropping untouched
-  // empty placeholder accounts ("Account N" with no tickers) so a fresh
+  // empty placeholder accounts ("Account N" with nothing in it) so a fresh
   // session doesn't keep an empty shell next to real imports.
   // Both modes keep the advisor's name/style corrections from the session, and
   // replacing keeps notes and what was excluded; returns the ones that were lost.
@@ -566,7 +567,7 @@ export function AppProvider({ children }) {
       ? carryExclusions(classified, known.accounts) : { accounts: classified, lost: [] };
     setAccounts(prev => {
       const keep = mode !== 'replace'
-        ? prev.filter(a => a.holdings.some(h => h.ticker) || !/^Account \d+$/.test(a.name))
+        ? prev.filter(a => a.holdings.some(isListed) || !/^Account \d+$/.test(a.name))
         : [];
       let nextId = Math.max(0, ...keep.map(a => a.id));
       const updated = keep.map(a => {

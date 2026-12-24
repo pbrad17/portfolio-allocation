@@ -106,7 +106,7 @@ export function classifyImported(row, { accounts, customSecurities, resolvedSecu
   const match = findSessionHolding(accounts, t, null, holding.securityName)
     || (resolved && (resolved.override || !TICKER_DB[t])
       ? { securityName: resolved.name, style: resolved.style } : null);
-  if (!match) return shared ? { ...holding, style: 'Other Alternatives' } : holding;
+  if (!match) return shared ? { ...holding, style: /\bprivate equity\b/i.test(holding.securityName) ? 'Private Equity' : 'Other Alternatives' } : holding;
   return correctStyle({
     ...holding,
     securityName: properName(match.securityName, t) || holding.securityName,

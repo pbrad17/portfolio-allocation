@@ -154,8 +154,8 @@ heuristics, and equity metadata; also expense ratios). NOTE: bare
   Summary and Capitalization, five lists on the PDF tab): drag a row or use its arrows. The Capitalization
   tables are only as wide as their visible columns; Combined comes first in the app and the PDF.
 - `src/utils/tradeList.js` + `components/TradesPanel.jsx` — Trades tab: every
-  proposed change as an order, sells first, with cash after trades, oversell
-  and cash-shortfall warnings, and a CSV download. `$$$$` is cash, never an
+  proposed change as an order, sells first, with cash after trades (`cashLine`: a shortfall that money
+  market funds held there can cover is not a warning), oversell and cash-shortfall warnings, and a CSV download. `$$$$` is cash, never an
   order; CUSIPs get no share count. The PDF has a Trades section (default OFF,
   last in the order) printing the same `getTradeList`; its Est. Gain column and
   taxable-gain line appear only when the Sell G/L column switch is on.
@@ -237,6 +237,10 @@ edited or he leaves the account. Importing a file that already has the trades an
   money market funds stay Cash. DFSD-style short-term bond funds are **Short Duration Bonds**
   (which has a dedicated target — it replaced High Yield's slot; High Yield
   is a standalone 0%-target sleeve; TIPS is 0 for 95/5→70/30 per the model).
+- **Private Equity** is its own Alternatives class (advisor, 2026-12-24), with no target because the Hemington grid has
+  none. A private holding or fund with "private equity" in its name starts there; other private ones stay Other Alternatives.
+- **Options** (`isOption`, ticker.js) are stored as contracts x the price PER CONTRACT (quote x 100), so share counts on
+  Trades and Book Trades are contracts. They never get a live quote, which would be per share.
 - Midstream Energy is for pipeline partnerships (Morningstar "Energy Limited
   Partnership"); general energy funds are sector equity like any other sector.
 - KO stays Large Core (stored Large Blend) by the 2026-12-22 decision, although the fund data now
@@ -367,8 +371,6 @@ not built goes here, and comes off when it ships or he drops it.
   browser, never on a server.
 
 **Suggested by Claude, never answered**
-- Importing with Add drops an account still named "Account 1" when none of its holdings has a ticker
-  (`importAccounts` and `hasRealAccounts` look only at tickers; `isListed` is the right test).
 - Coca-Cola: keep Large Core, or follow the data to Large Value.
 - World stock funds (ACWI, VT, VTWAX) are stored as U.S. Large Core though they hold foreign
   stocks; better as Custom Securities with a U.S./International split.

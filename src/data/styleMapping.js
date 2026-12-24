@@ -32,6 +32,7 @@ export const STYLE_OPTIONS = [
   { style: "Commodities",             category: "Commodities",         assetClass: "Alternatives" },
   { style: "Hedge Funds",             category: "Hedge Funds",         assetClass: "Alternatives" },
   { style: "Midstream Energy",        category: "Midstream Energy",    assetClass: "Alternatives" },
+  { style: "Private Equity",          category: "Private Equity",      assetClass: "Alternatives" },
   { style: "Other Alternatives",      category: "Other Alternatives",  assetClass: "Alternatives" },
 ];
 
@@ -51,7 +52,7 @@ export const SUMMARY_SECTIONS = {
   // target as of the March 2026 Hemington model (it replaced High Yield's
   // slot); High Yield is now a standalone 0%-target sleeve.
   "Fixed Income": ["Cash", "Investment Grade", "Municipal Bonds", "Short Duration Bonds", "TIPS", "Foreign Bonds", "High Yield", "Multisector Bonds", "Other Fixed Income"],
-  Alternatives: ["Commodities", "Hedge Funds", "Midstream Energy", "Other Alternatives"],
+  Alternatives: ["Commodities", "Hedge Funds", "Midstream Energy", "Private Equity", "Other Alternatives"],
 };
 
 // Categories whose holdings count toward another category's target: the

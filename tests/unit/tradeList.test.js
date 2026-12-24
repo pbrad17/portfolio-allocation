@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getTradeList } from '../../src/utils/tradeList';
+import { cashLine, getTradeList } from '../../src/utils/tradeList';
 import { exportTradesToCsv, parseCsv } from '../../src/utils/csv';
 
 const h = (over = {}) => ({ id: 1, ticker: 'VTI', securityName: 'Vanguard Total', style: 'Domestic Large Blend', quantity: 100, price: 300, costBasis: 20000, acquiredDate: '2020-01-02', proposedChange: 0, ...over });
@@ -42,6 +42,27 @@ describe('getTradeList', () => {
 
   it('shows the shortfall when buys outrun cash', () => {
     expect(only(cash(1000), h({ proposedChange: 2500 })).cashAfter).toBe(-1500);
+  });
+
+  describe('when buys outrun cash but money market funds are held', () => {
+    const fund = (amount, over = {}) => h({ id: 8, ticker: 'SWVXX', securityName: 'Money Fund', style: 'Cash', quantity: amount, price: 1, costBasis: 0, ...over });
+    const line = (...holdings) => cashLine(only(...holdings));
+
+    it('says how much to raise from them instead of warning', () => {
+      expect(line(fund(100), h({ proposedChange: 50 }))).toEqual({ short: false, text: 'Needs $50 From Cash Funds ($100 Held)' });
+    });
+    it('still warns when they are not enough', () => {
+      expect(line(fund(20), h({ proposedChange: 50 }))).toEqual({ short: true, text: 'Short $50 of Cash ($20 in Cash Funds)' });
+      expect(line(cash(10), h({ proposedChange: 50 }))).toEqual({ short: true, text: 'Short $40 of Cash' });
+    });
+    it('counts only what is left to sell, never a fund that was set aside or is being bought', () => {
+      expect(line(fund(100, { proposedChange: -80 }), h({ proposedChange: 150 }))).toMatchObject({ short: true, text: 'Short $70 of Cash ($20 in Cash Funds)' });
+      expect(line(fund(100, { excluded: true }), h({ proposedChange: 50 })).short).toBe(true);
+      expect(line(fund(0, { proposedChange: 500 })).short).toBe(true);
+    });
+    it('shows the cash left when there is enough', () => {
+      expect(line(cash(500), fund(100), h({ proposedChange: 50 }))).toEqual({ short: false, text: 'Cash After $450' });
+    });
   });
 
   it('estimates gain only in taxable accounts with basis', () => {

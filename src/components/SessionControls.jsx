@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '../AppContext';
 import { formatCurrency, outputFileName } from '../utils/formatting';
 import { getTaxStatus } from '../data/accountTax';
-import { getAccountTotal } from '../utils/calculations';
+import { getAccountTotal, isListed } from '../utils/calculations';
 import { download } from '../utils/download';
 import { NO_SYMBOL } from '../utils/ticker';
 import { sessionProblem } from '../utils/sessionFile';
@@ -271,7 +271,7 @@ export default function SessionControls() {
       }
 
       const fileName = files.length === 1 ? files[0].name : `${files.length} files`;
-      const hasRealAccounts = accounts.some(a => a.holdings.some(h => h.ticker));
+      const hasRealAccounts = accounts.some(a => a.holdings.some(isListed));
       if (!hasRealAccounts && merged.warnings.length === 0) {
         // Nothing to protect or to check — import straight in
         importAccounts(merged.accounts, 'replace');
@@ -374,7 +374,7 @@ export default function SessionControls() {
     };
   }, []);
 
-  const heldAccounts = accounts.filter(a => a.holdings.some(h => h.ticker));
+  const heldAccounts = accounts.filter(a => a.holdings.some(isListed));
   const updateCount = pendingImport?.targets.filter(t => t != null).length || 0;
   const setTarget = (index, id) => setPendingImport(prev => ({
     ...prev, targets: prev.targets.map((t, i) => (i === index ? id : t)),

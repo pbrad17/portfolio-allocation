@@ -55,6 +55,24 @@ describe('inferTaxStatus', () => {
     expect(inferTaxStatus(name)).toBe(expected);
   });
 
+  it.each([
+    ['Health Savings Account', 'free'],
+    ['Thrift Savings Plan', 'deferred'],
+    ['Deferred Comp', 'deferred'],
+    ['Executive Deferred Compensation', 'deferred'],
+    ['Pat - Rollover', 'deferred'],
+    ['Traditional ...1234', 'deferred'],
+    ['Contributory', 'deferred'],
+    ['Roth Contributory', 'free'],
+    ['SIMPLE Plan', 'deferred'],
+    ['Simple Trust', 'taxable'],
+    ['Smith Simple Family Trust', 'taxable'],
+    ['Traditional Brokerage', 'taxable'],
+    ['Trust Rollover IRA', 'deferred'],
+  ])('reads the kind of account without the word IRA: %s -> %s', (name, expected) => {
+    expect(inferTaxStatus(name)).toBe(expected);
+  });
+
   // "IRA" must be a whole word - these should NOT be caught
   it.each(['Kiraly Family Trust', 'Miranda Brokerage', 'Admiral Shares Account'])(
     'does not match a substring inside a word: %s',

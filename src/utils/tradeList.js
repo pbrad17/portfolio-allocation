@@ -5,6 +5,7 @@
 import { getMarketValue, getRealizedGain } from './calculations';
 import { isSheltered, taxStatusLabel } from '../data/accountTax';
 import { isCashTicker } from './householdPositions';
+import { formatCurrency } from './formatting';
 import { isManagedAccount } from './ticker';
 
 // Bonds are entered by face amount, and a managed account by its dollar value,
@@ -46,6 +47,10 @@ export function getTradeList(accounts, asOf, assumeLongTerm) {
     const buys = total(trades, 'buy');
     const sells = total(trades, 'sell');
     const cash = account.holdings.reduce((s, h) => (isCashTicker(h.ticker) ? s + getMarketValue(h) : s), 0);
+    // Money market funds can pay for buys, but have to be sold first
+    const cashFunds = account.holdings
+      .filter(h => h.style === 'Cash' && !isCashTicker(h.ticker) && !h.excluded)
+      .reduce((s, h) => s + Math.max(0, getMarketValue(h) + Math.min(0, h.proposedChange || 0)), 0);
     return {
       id: account.id,
       name: account.name,
@@ -53,6 +58,7 @@ export function getTradeList(accounts, asOf, assumeLongTerm) {
       sheltered: isSheltered(account),
       trades, buys, sells,
       cashAfter: cash + sells - buys,
+      cashFunds,
     };
   }).filter(a => a.trades.length > 0);
 
@@ -63,4 +69,12 @@ export function getTradeList(accounts, asOf, assumeLongTerm) {
     buys: sum('buys'),
     sells: sum('sells'),
   };
+}
+
+/** What the trades leave in cash, in words. `short` is a shortage nothing held can cover. */
+export function cashLine({ cashAfter, cashFunds }) {
+  if (cashAfter >= -1) return { short: false, text: `Cash After ${formatCurrency(cashAfter)}` };
+  const need = formatCurrency(-cashAfter);
+  if (cashFunds + cashAfter >= -1) return { short: false, text: `Needs ${need} From Cash Funds (${formatCurrency(cashFunds)} Held)` };
+  return { short: true, text: `Short ${need} of Cash${cashFunds >= 1 ? ` (${formatCurrency(cashFunds)} in Cash Funds)` : ''}` };
 }

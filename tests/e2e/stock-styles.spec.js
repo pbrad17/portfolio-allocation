@@ -13,6 +13,8 @@ test('PayPal fills in as U.S. Mid Value, from a list grouped by asset class', as
     'U.S. All Cap', 'U.S. All Cap Value', 'International All Cap', 'International All Cap Value', 'Other Equities', 'Fixed Income', 'Alternatives']);
   expect(await page.locator(`${STYLE(1)} optgroup`).first().locator('option').allTextContents()).toEqual([
     'U.S. Large Core', 'U.S. Large Growth', 'U.S. Mid Core', 'U.S. Mid Growth', 'U.S. Small Core', 'U.S. Small Growth']);
+  expect(await page.locator(`${STYLE(1)} optgroup`).last().locator('option').allTextContents()).toEqual([
+    'Commodities', 'Hedge Funds', 'Midstream Energy', 'Private Equity', 'Other Alternatives']);
 });
 
 test('a saved file with old stock styles offers the current ones and changes nothing by itself', async ({ page }) => {

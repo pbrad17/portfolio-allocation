@@ -19,7 +19,7 @@ import { contentBounds, fitChart } from '../utils/pdfChart';
 import { fitColumns } from '../utils/pdfColumns';
 import { formatCurrency, formatPercent, formatPrice, formatQuantity, formatDate, outputFileName } from '../utils/formatting';
 import { computeExpenseData, readExpenseCache } from '../utils/expenses';
-import { getTradeList } from '../utils/tradeList';
+import { cashLine, getTradeList } from '../utils/tradeList';
 import { ASSUMED_NOTE, termSplit, termTag } from '../utils/gainTerms';
 import { NO_SYMBOL } from '../utils/ticker';
 import { moveKey } from '../utils/moveKey';
@@ -944,9 +944,7 @@ function SummaryDoc({ assumptions, summaryRows, summaryTotal, overallTotal, clas
                   <Text style={s.sectionTitle}>{a.name}</Text>
                   <Text style={{ fontSize: 8, color: c.steelBlue, backgroundColor: c.sectionBg, borderLeftWidth: 2, borderLeftColor: c.steelBlue, paddingHorizontal: 5, paddingBottom: 5 }}>
                     {a.taxLabel} | Sells {formatCurrency(a.sells)} | Buys {formatCurrency(a.buys)} |{' '}
-                    {a.cashAfter < -1
-                      ? <Text style={{ color: c.negative, fontWeight: 'bold' }}>Short {formatCurrency(-a.cashAfter)} of Cash</Text>
-                      : `Cash After ${formatCurrency(a.cashAfter)}`}
+                    <Text style={cashLine(a).short ? { color: c.negative, fontWeight: 'bold' } : {}}>{cashLine(a).text}</Text>
                   </Text>
                   <View style={s.tableHeader}>
                     {cols.map(col => <Text key={col.key} style={[s.th, { width: col.width, textAlign: col.align }, cellGutter(col.align)]}>{col.label}</Text>)}

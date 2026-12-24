@@ -114,3 +114,10 @@ describe('Treasury bill funds', () => {
     expect(TICKER_DB.VUSXX.style).toBe('Cash');
   });
 });
+
+describe('private equity funds', () => {
+  it('are read from the name when there is no category, for the advisor to confirm', () => {
+    expect(classifyFundByName('Example Private Equity Fund')).toMatchObject({ style: 'Private Equity', confidence: 'review' });
+    expect(classifyFundByName('Example Private Equity Real Estate Fund').style).toBe('Real Estate');
+  });
+});

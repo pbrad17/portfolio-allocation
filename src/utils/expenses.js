@@ -2,7 +2,7 @@
 // Both surfaces derive their numbers from computeExpenseData so they can
 // never disagree — single source of truth.
 import { getPostValue } from './calculations';
-import { NO_SYMBOL, isManagedAccount } from './ticker';
+import { NO_SYMBOL, isManagedAccount, isOption } from './ticker';
 
 export const EXPENSE_CACHE_KEY = 'bp-expense-ratios';
 
@@ -12,10 +12,10 @@ export const EXPENSE_CACHE_KEY = 'bp-expense-ratios';
 export const FUND_TYPES = new Set(['MUTUALFUND', 'ETF', 'MONEYMARKET']);
 
 // Skip cash placeholders ($$$$), private investments with no symbol,
-// separately managed accounts, and CUSIP-like identifiers (9-char alphanumerics containing digits) that Yahoo
+// separately managed accounts, options (stored per contract, quoted per share), and CUSIP-like identifiers (9-char alphanumerics containing digits) that Yahoo
 // won't recognize.
 export function isFetchableTicker(ticker) {
-  return ticker !== NO_SYMBOL && !isManagedAccount({ ticker }) && !/^\$+$/.test(ticker) && !(/^[A-Z0-9]{9}$/.test(ticker) && /\d/.test(ticker));
+  return ticker !== NO_SYMBOL && !isManagedAccount({ ticker }) && !isOption(ticker) && !/^\$+$/.test(ticker) && !(/^[A-Z0-9]{9}$/.test(ticker) && /\d/.test(ticker));
 }
 
 export function readExpenseCache() {

@@ -4,6 +4,7 @@ import { exportToExcel, importFromExcel } from '../../src/utils/excel';
 import { tableToAccounts } from '../../src/utils/importTable';
 import { getMarketValue } from '../../src/utils/calculations';
 import { getTradeList } from '../../src/utils/tradeList';
+import { isFetchableTicker } from '../../src/utils/expenses';
 import { TICKER_DB } from '../../src/data/tickerDb';
 
 const load = (...lines) => importFromCsv(lines.join('\n'), 'Test.csv');
@@ -371,5 +372,45 @@ describe('Fidelity "Positions Open Summary" export', () => {
   it('still prefers a Symbol column when a file has both', () => {
     const [h] = rows(load('Security ID,Symbol,Quantity,Price', '922908769,VTI,10,300'));
     expect(h.ticker).toBe('VTI');
+  });
+});
+
+describe('options, priced per share but held in contracts of 100', () => {
+  const load = (...lines) => importFromCsv(lines.join('\n'), 'f.csv');
+  const first = result => result.accounts[0].holdings[0];
+
+  it.each(['SPY 01/16/2026 500.00 C', 'SPY260116C00500000', '-SPY260116P500', 'BRKB260116C500'])('reads %s at its full value', symbol => {
+    const result = load('Symbol,Quantity,Price,Market Value', `${symbol},2,$5.00,"$1,000.00"`);
+    expect(first(result)).toMatchObject({ quantity: 2, price: 500 });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('does so without a market value, and says it did', () => {
+    const result = load('Symbol,Quantity,Price', 'SPY 01/16/2026 500.00 C,2,5');
+    expect(getMarketValue(first(result))).toBe(1000);
+    expect(result.warnings).toEqual([expect.stringMatching(/option.*\$1,000/)]);
+  });
+
+  it('keeps a written option negative', () => {
+    expect(getMarketValue(first(load('Symbol,Quantity,Price,Market Value', 'SPY 01/16/2026 500.00 C,-2,5,"($1,000.00)"')))).toBe(-1000);
+  });
+
+  it('leaves a price already per contract, a stock and a CUSIP alone', () => {
+    expect(first(load('Symbol,Quantity,Price,Market Value', 'SPY260116C00500000,2,500,1000')).price).toBe(500);
+    expect(first(load('Symbol,Quantity,Price', 'SPY,2,5')).price).toBe(5);
+    expect(first(load('Symbol,Quantity,Price', 'F260116C9,2,5')).price).toBe(5);
+  });
+
+  it('never rescales this app\'s own export', () => {
+    const account = { name: 'Joint', holdings: [{ ticker: 'SPY260116C00500000', securityName: 'SPY Call', style: 'Hedge Funds', quantity: 2, price: 500, costBasis: 0, proposedChange: 0 }] };
+    const result = importFromCsv(buildAccountCsv(account), 'Joint.csv');
+    expect(first(result)).toMatchObject({ quantity: 2, price: 500 });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('is never given a live price, which would be per share', () => {
+    expect(isFetchableTicker('SPY260116C00500000')).toBe(false);
+    expect(isFetchableTicker('SPY 01/16/2026 500.00 C')).toBe(false);
+    expect(isFetchableTicker('SPY')).toBe(true);
   });
 });

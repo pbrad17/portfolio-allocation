@@ -110,6 +110,18 @@ describe('getSummaryData views', () => {
   });
 });
 
+describe('Private Equity', () => {
+  it.each(['model', 'condensed'])('is its own row under Alternatives with no target (%s view)', view => {
+    expect(summarySections(view).find(x => x.name === 'Alternatives').categories)
+      .toEqual(['Commodities', 'Hedge Funds', 'Midstream Energy', 'Private Equity', 'Other Alternatives']);
+    const accounts = [{ id: 1, managed: true, holdings: [{ ticker: 'PE', style: 'Private Equity', quantity: 10, price: 100 }] }];
+    for (const profile of Object.values(TARGET_PROFILES)) {
+      const row = getSummaryData(accounts, profile, {}, view).rows.find(r => r.category === 'Private Equity');
+      expect(row).toMatchObject({ portfolioDollar: 1000, targetPct: 0, targetDollar: 0, reallocation: -1000 });
+    }
+  });
+});
+
 describe('names', () => {
   it('shows the model names and reads either back to the stored style', () => {
     expect(displayName('Domestic Large Blend')).toBe('U.S. Large Core');

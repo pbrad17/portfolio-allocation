@@ -58,8 +58,10 @@ export function taxStatusLabel(account) {
 //
 // Order matters: Roth must be tested before IRA, since "Roth IRA" is tax-FREE,
 // not tax-deferred. Same for "Roth 401(k)".
-const TAX_FREE_RE = /\broths?\b|\bhsa\b|\b529\b|\bcoverdell\b|\besa\b/i;
-const TAX_DEFERRED_RE = /\bira\b|\biras\b|\bsep\b|\bsimple\b|401\s*[([]?\s*k|403\s*[([]?\s*b|\b457\b|\btsp\b|\bkeogh\b|\bpension\b|profit[\s-]*sharing|\bqrp\b|\bdefined[\s-]*benefit\b|\bannuity\b/i;
+const TAX_FREE_RE = /\broths?\b|\bhsa\b|health[\s-]*savings|\b529\b|\bcoverdell\b|\besa\b/i;
+const TAX_DEFERRED_RE = /\bira\b|\biras\b|\bsep\b|401\s*[([]?\s*k|403\s*[([]?\s*b|\b457\b|\btsp\b|thrift[\s-]*savings|deferred[\s-]*comp|\bkeogh\b|\bpension\b|profit[\s-]*sharing|\bqrp\b|\bdefined[\s-]*benefit\b|\bannuity\b/i;
+// Kinds of IRA named without the word, unless the rest says it is something else
+const IRA_KIND_RE = /^(?!.*\b(trust|brokerage)\b).*\b(simple|rollover|traditional|contributory)\b/i;
 
 /**
  * Best-guess tax treatment from an account name. Returns a status key;
@@ -68,7 +70,7 @@ const TAX_DEFERRED_RE = /\bira\b|\biras\b|\bsep\b|\bsimple\b|401\s*[([]?\s*k|403
 export function inferTaxStatus(accountName) {
   const name = String(accountName || '');
   if (TAX_FREE_RE.test(name)) return 'free';
-  if (TAX_DEFERRED_RE.test(name)) return 'deferred';
+  if (TAX_DEFERRED_RE.test(name) || IRA_KIND_RE.test(name)) return 'deferred';
   return DEFAULT_STATUS;
 }
 

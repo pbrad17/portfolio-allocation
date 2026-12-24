@@ -23,3 +23,9 @@ const SMA_NAME_RE = /\bSMAs?\b(?! solar)|\bseparately managed\b/i;
 export function isManagedAccount({ ticker, securityName }) {
   return SMA_TICKER_RE.test(ticker?.toUpperCase().trim() || '') || SMA_NAME_RE.test(securityName || '');
 }
+
+// An option: "SPY260116C00500000" (Yahoo), "-SPY260116C500" (Fidelity) or
+// "SPY 01/16/2026 500.00 C" (Schwab). Nine characters could be a CUSIP.
+const OPTION_RE = /^(?![A-Z0-9]{9}$)-?[A-Z.]{1,6}\d?(\s*\d{6}[CP]\d+(\.\d+)?| \d{1,2}\/\d{1,2}\/\d{2,4} [\d.]+ [CP])$/;
+
+export const isOption = ticker => OPTION_RE.test(ticker?.toUpperCase().trim() || '');
