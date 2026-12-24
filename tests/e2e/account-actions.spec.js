@@ -68,7 +68,7 @@ test('Book Trades moves shares and cash as filled, keeps unplaced trades, and ca
   await button(page, 'Book 2 Trades').click();
   await expect(dialog(page)).toHaveCount(0);
 
-  expect(await tickers(page)).toEqual(['$$$$', 'VOO', 'BND']);
+  await expect.poll(() => tickers(page)).toEqual(['$$$$', 'VOO', 'BND']);
   await expect(page.locator(QTY(1))).toHaveValue('2,404.00');
   await expect(page.locator(CHANGE(1))).toHaveValue('-700.00');
   await expect(page.locator(QTY(2))).toHaveValue('96.00');
@@ -76,7 +76,7 @@ test('Book Trades moves shares and cash as filled, keeps unplaced trades, and ca
   await expect(page.locator(CHANGE(3))).toHaveValue('700.00');
 
   await button(page, 'Undo Booking').click();
-  expect(await tickers(page)).toEqual(['$$$$', 'VTI', 'VOO', 'BND']);
+  await expect.poll(() => tickers(page)).toEqual(['$$$$', 'VTI', 'VOO', 'BND']);
   await expect(page.locator(QTY(1))).toHaveValue('100.00');
   await expect(page.locator(CHANGE(2))).toHaveValue('-1,000.00');
   await expect(button(page, 'Undo Booking')).toHaveCount(0);
@@ -90,7 +90,7 @@ test('Book Trades adds a missing cash row, still offers undo, and refuses more s
   await expect(button(page, 'Book 1 Trade')).toBeDisabled();
   await setNum(page, '[aria-label="VTI quantity"]', '3');
   await button(page, 'Book 1 Trade').click();
-  expect(await tickers(page)).toEqual(['$$$$', 'VTI']);
+  await expect.poll(() => tickers(page)).toEqual(['$$$$', 'VTI']);
   await expect(page.locator(QTY(1))).toHaveValue('30.00');
   await expect(button(page, 'Undo Booking')).toBeVisible();
   // Once something else is edited, undoing would lose it
@@ -104,8 +104,8 @@ test('Book Trades adds a buy typed on a new row to the position already held', a
   await button(page, 'Book Trades').click();
   await expect(dialog(page)).toContainText('Added to the 100.00 held');
   await button(page, 'Book 1 Trade').click();
-  expect(await tickers(page)).toEqual(['$$$$', 'VTI']);
+  await expect.poll(() => tickers(page)).toEqual(['$$$$', 'VTI']);
   await expect(page.locator(QTY(2))).toHaveValue('120.00');
   await button(page, 'Undo Booking').click();
-  expect(await tickers(page)).toEqual(['$$$$', 'VTI', 'VTI']);
+  await expect.poll(() => tickers(page)).toEqual(['$$$$', 'VTI', 'VTI']);
 });
